@@ -36,3 +36,10 @@
 - `analysis/baseline_compare.py`: mọi mô hình so với baseline gốc — T-GCN trong Bảng 1 của bài báo (cách tính của bài báo) và T-GCN gốc tái lập (giao thức nghiêm ngặt).
 - `tools/build_report.py`: mọi bảng so sánh có dòng *baseline* (tô nền trong bản Word) và **in đậm mọi số tốt hơn baseline** ở cùng cột, so ở đúng số chữ số hiển thị (`tests/test_report_bold.py`).
 - Sửa: bảng 5.2 trước đây lấy cột "5 phút" từ seed 42 trong khi các cột khác là trung bình 3 seed — nay mọi cột là trung bình 3 seed (T-GCN 5 phút: 4.86, không phải 4.84); SZ-taxi chỉ có 1 seed GRU-RT nên "ensemble GRU-RT" không còn được liệt kê như một mô hình riêng và kiểm định ghi đúng "GRU-RT (1 seed)"; STID trên SZ-taxi làm tròn 2 chữ số là 4.44 (không phải 4.45).
+
+## Bài báo và tệp dự báo GPU
+- 42 thư mục run GPU (có `test_predictions.npz`, `best.pt`) được kiểm tra bằng `analysis/verify_gpu_runs.py`: cùng giao thức, cùng cửa sổ test, chỉ số tính lại = `metrics.json` = bảng đã gửi, dừng sớm đúng quy tắc, checkpoint nạp trên CPU cho lại đúng dự báo (≤ 1e-4 mph).
+- `analysis/blend.py`: tìm trọng số bằng ma trận Gram (chính xác như trước, nhanh hơn nhiều), thêm RMSE validation kiểm định chéo hai nửa để chọn bộ thành viên; bản trộn có thành viên GPU (`blend_gpu`) được chọn trên validation cho cả hai bộ dữ liệu.
+- `analysis/paper_tests.py` (kiểm định cặp theo câu hỏi), DM và khoảng tin cậy so với T-GCN gốc trong `analysis/baseline_compare.py`, hình cho bài báo trong `analysis/paper_figures.py`.
+- `tools/build_paper.py` + `reports/paper_src/paper.md`: báo cáo dạng bài báo (md/docx/pdf); mọi số trong văn bản là placeholder điền từ bảng; `tools/md2docx.py` dựng công thức (`$$ … $$`) bằng mathtext, độ rộng cột theo nội dung, chú thích bảng đặt trên bảng.
+- Sửa: tỉ trọng tín hiệu chính nút phải tính trên ma trận kề gốc (bundle đã chứa Â); nhãn "(3 seed)" của GRU-RT trên SZ-taxi; tên run `eval_*` không còn bị tính là một mô hình.

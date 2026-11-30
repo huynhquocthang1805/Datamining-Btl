@@ -39,6 +39,16 @@ gru_rtp,60 phút,cao điểm,3.295276165008545
 gru_rtp,60 phút,ngoài cao điểm,3.3127963542938232
 gru_rtp,60 phút,kẹt xe (v<10),3.0123021602630615
 gru_rtp,60 phút,biến động mạnh (Δ>10),8.381967544555664
+gpu_gwnet,15 phút,tất cả,3.0721726417541504
+gpu_gwnet,15 phút,cao điểm,3.0484230518341064
+gpu_gwnet,15 phút,ngoài cao điểm,3.0768041610717773
+gpu_gwnet,15 phút,kẹt xe (v<10),2.723752737045288
+gpu_gwnet,15 phút,biến động mạnh (Δ>10),8.210018157958984
+gpu_gwnet,60 phút,tất cả,3.139235496520996
+gpu_gwnet,60 phút,cao điểm,3.1209914684295654
+gpu_gwnet,60 phút,ngoài cao điểm,3.142794609069824
+gpu_gwnet,60 phút,kẹt xe (v<10),2.7815163135528564
+gpu_gwnet,60 phút,biến động mạnh (Δ>10),7.839660167694092
 lgbm_best,15 phút,tất cả,3.119997262954712
 lgbm_best,15 phút,cao điểm,3.079129457473755
 lgbm_best,15 phút,ngoài cao điểm,3.1279666423797607
@@ -49,13 +59,13 @@ lgbm_best,60 phút,cao điểm,3.1677494049072266
 lgbm_best,60 phút,ngoài cao điểm,3.200274705886841
 lgbm_best,60 phút,kẹt xe (v<10),2.7741801738739014
 lgbm_best,60 phút,biến động mạnh (Δ>10),8.094450950622559
-blend,15 phút,tất cả,3.0633203983306885
-blend,15 phút,cao điểm,3.0266456604003906
-blend,15 phút,ngoài cao điểm,3.070472240447998
-blend,15 phút,kẹt xe (v<10),2.69474196434021
-blend,15 phút,biến động mạnh (Δ>10),8.320054054260254
-blend,60 phút,tất cả,3.136749744415283
-blend,60 phút,cao điểm,3.1168954372406006
-blend,60 phút,ngoài cao điểm,3.140623092651367
-blend,60 phút,kẹt xe (v<10),2.778578996658325
-blend,60 phút,biến động mạnh (Δ>10),7.901696681976318
+blend,15 phút,tất cả,3.040113925933838
+blend,15 phút,cao điểm,3.017673969268799
+blend,15 phút,ngoài cao điểm,3.044489622116089
+blend,15 phút,kẹt xe (v<10),2.679142951965332
+blend,15 phút,biến động mạnh (Δ>10),8.173624038696289
+blend,60 phút,tất cả,3.103062868118286
+blend,60 phút,cao điểm,3.091719388961792
+blend,60 phút,ngoài cao điểm,3.1052753925323486
+blend,60 phút,kẹt xe (v<10),2.7393476963043213
+blend,60 phút,biến động mạnh (Δ>10),7.792205333709717

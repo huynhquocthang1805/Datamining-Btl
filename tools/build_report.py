@@ -23,6 +23,17 @@ SRC = REP / 'src'   # hand-written text; numeric tables are filled in from repor
 PARTS = ['part0.md', 'part_summary_tables.md', 'part1.md', 'part2.md', 'part_critique.md',
          'part3.md', 'part_model.md', 'part4.md', 'part5.md', 'part6.md', 'part8_modern.md', 'part9_end.md']
 BASE = ' — *baseline*'                       # marks the reference row (md2docx shades it)
+MODERN_NAMES = {'gwnet': 'Graph WaveNet', 'gwnet_res': 'Graph WaveNet + res', 'gwnet_full': 'Graph WaveNet đầy đủ',
+                'gwnet_full_res': 'Graph WaveNet đầy đủ + res', 'staeformer': 'STAEformer', 'staeformer_full': 'STAEformer đầy đủ',
+                'staeformer_full_res': 'STAEformer đầy đủ + res', 'stid': 'STID', 'stid_res': 'STID + res',
+                'dcrnn': 'DCRNN-lite', 'dcrnn_res': 'DCRNN-lite + res', 'gru_rtp': 'GRU-RTP (+ hồ sơ giờ)',
+                'tgcn_rtsp': 'T-GCN-RTSP (+ hồ sơ giờ)', 'lgbm_best': 'LightGBM', 'lgbm': 'LightGBM v1'}
+
+
+def mlabel(n):
+    if n.startswith('gpu_'):
+        return mlabel(n[4:]) + ' (GPU)'
+    return MODERN_NAMES.get(n, label(n))
 STEP_MIN = {'losloop': (5, 15, 30, 60), 'sztaxi': (15, 30, 45, 60)}
 
 
@@ -434,7 +445,9 @@ def modern_subsets(ds='losloop'):
     df = pd.read_csv(TAB / f'modern_subsets_{ds}.csv')
     names = {'naive': 'Persistence', 'tgcn': 'T-GCN gốc (dự báo TB 3 seed)' + BASE,
              'gru_res_time': 'GRU-RT (dự báo TB 3 seed)', 'gru_rtp': 'GRU-RTP (dự báo TB 3 seed)',
-             'lgbm_best': 'LightGBM (dự báo TB 3 seed)', 'lgbm': 'LightGBM (dự báo TB 3 seed)', 'blend': 'Trộn theo tầm'}
+             'gwnet_res': 'Graph WaveNet + res (dự báo TB 3 seed)', 'gpu_gwnet': 'Graph WaveNet GPU (dự báo TB 3 seed)',
+             'lgbm_best': 'LightGBM (dự báo TB 3 seed)', 'lgbm': 'LightGBM (dự báo TB 3 seed)',
+             'blend': 'Mô hình cuối (trộn theo tầm)'}
     out = []
     for h in ('15 phút', '60 phút'):
         pv = df[df.horizon == h].pivot_table(index='model', columns='subset', values='MAE', sort=False)
@@ -499,8 +512,8 @@ def lgbm_tuning(ds='losloop'):
     return md(pd.read_csv(TAB / f'lgbm_tuning_{ds}.csv'))
 
 
-def blend_weights(ds='losloop'):
-    w = pd.read_csv(TAB / f'blend_weights_{ds}.csv', index_col=0)
+def blend_weights(ds='losloop', tag='blend'):
+    w = pd.read_csv(TAB / f'{tag}_weights_{ds}.csv', index_col=0)
     if len(w) > 4:
         w = w.loc[[i for i in w.index if i in ('5 phút', '15 phút', '30 phút', '45 phút', '60 phút')]]
     w.index.name = 'Tầm'
@@ -549,14 +562,14 @@ def predict_gbdt_example():
 
 def oracle_table():
     df = pd.read_csv(TAB / 'oracle_bias_losloop.csv')
-    df['name'] = df.config.str.split('/').str[-1]
+    df['name'] = df.config.map(lambda c: ('gpu_' if c.startswith('modern_gpu/') else '') + c.split('/')[-1])
     g = df.groupby('name').agg(n=('seed', 'count'), val=('test_RMSE_val_selected', 'mean'),
                                test=('test_RMSE_test_selected', 'mean'), bias=('optimistic_bias_%', 'mean'),
                                bmax=('optimistic_bias_%', 'max'), ev=('best_epoch_val', 'mean'),
                                eo=('oracle_epoch_test', 'mean')).reset_index()
     g = g[~g.name.str.startswith('tgcn_seq') & ~g.name.str.startswith('tgcn_h') &
           ~g.name.str.startswith('tgcn_res_time_seq')].sort_values('bias').reset_index(drop=True)
-    t = pd.DataFrame({'Mô hình': g.name.map(label), 'run': g.n,
+    t = pd.DataFrame({'Mô hình': g.name.map(mlabel), 'run': g.n,
                       'RMSE test – chọn theo val': g.val.map(f3), 'RMSE test – chọn theo test': g.test.map(f3),
                       'độ lạc quan TB': g.bias.map(lambda v: f'{v:.2f}%'), 'tối đa': g.bmax.map(lambda v: f'{v:.2f}%'),
                       'epoch (val / test)': [f'{a:.0f} / {b:.0f}' for a, b in zip(g.ev, g.eo)]})
@@ -581,7 +594,14 @@ FILL = {'VS_PAPER_LL': lambda: vs_paper_table('losloop'), 'VS_STRICT_LL': lambda
         'MAIN_TABLE': main_table, 'FI_TABLE': fi_table, 'SEED_TABLE': seed_table,
         'PAIRWISE_TABLE': pairwise_table, 'CONFORMAL_TABLE': conformal_table, 'PAPER_TABLE': paper_table,
         'MODEL_CARD_TABLE': model_card, 'PREDICT_EXAMPLE': predict_example,
-        'SZ_MAIN_TABLE': lambda: main_table('sztaxi'), 'SZ_MASKED_TABLE': lambda: main_table('sztaxi', True)}
+        'SZ_MAIN_TABLE': lambda: main_table('sztaxi'), 'SZ_MASKED_TABLE': lambda: main_table('sztaxi', True),
+        # tables shared with the paper (tools/build_paper.py), imported lazily to avoid a circular import
+        'P_VERIFY_TABLE': lambda: __import__('build_paper').t_verify(),
+        'P_TESTS_LL': lambda: __import__('build_paper').t_tests('losloop'),
+        'P_TESTS_SZ': lambda: __import__('build_paper').t_tests('sztaxi'),
+        'P_BLEND_SELECT': lambda: __import__('build_paper').t_blend_select(),
+        'P_BLEND_W_LL': lambda: blend_weights('losloop', 'blend_gpu'),
+        'P_BLEND_W_SZ': lambda: blend_weights('sztaxi', 'blend_gpu')}
 
 
 def main():
@@ -602,6 +622,9 @@ def main():
         text = text.replace('ORACLE_MEAN%', f'{mean_b:.2f}%').replace('ORACLE_MAX%', f'{max_b:.2f}%')
     except FileNotFoundError:
         pass
+    if '{{' in text:              # numbers written in the text, filled from the same tables as the paper
+        import build_paper
+        text = build_paper.fill_numbers(text, build_paper.numbers())
     left = sorted(set(re.findall(r'^[A-Z_]{6,}$', text, flags=re.M)) | set(re.findall(r'(?<![\w/])[A-Z]{2,}_[A-Z_]{3,}(?![\w.])', text)))
     if left:
         print('UNFILLED placeholders:', left)

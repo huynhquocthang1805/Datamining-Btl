@@ -6,7 +6,9 @@ Cài đặt PyTorch độc lập của GRU, GCN, T-GCN (Zhao et al., 2019) và c
 2. T-GCN — cùng dữ liệu, cùng cách chia train/validation/test;
 3. So sánh sai số, phân tích giờ cao điểm, thử cải tiến (cửa sổ đầu vào, hidden units, đặc trưng thời gian, residual, cách dùng đồ thị).
 
-📄 **Báo cáo đầy đủ:** [`reports/BAO_CAO_TGCN.md`](reports/BAO_CAO_TGCN.md) (bản Word: `reports/BAO_CAO_TGCN.docx`) — ý tưởng → dẫn dắt → phản biện → minh chứng; ảnh hưởng của thuộc tính; mô hình huấn luyện được và cách nạp để dự báo; độ tin cậy; giải thích cơ chế; so sánh với bài báo.
+📄 **Bài báo (định dạng bài báo khoa học):** [`reports/PAPER_TGCN.md`](reports/PAPER_TGCN.md) — bản Word `reports/PAPER_TGCN.docx`, bản PDF `reports/PAPER_TGCN.pdf` (tóm tắt, phương pháp có công thức, thiết kế thực nghiệm, kết quả với 20 hình và 29 bảng, thảo luận, tài liệu tham khảo).
+
+📄 **Báo cáo kỹ thuật đầy đủ:** [`reports/BAO_CAO_TGCN.md`](reports/BAO_CAO_TGCN.md) (bản Word: `reports/BAO_CAO_TGCN.docx`) — ý tưởng → dẫn dắt → phản biện → minh chứng; ảnh hưởng của thuộc tính; mô hình huấn luyện được và cách nạp để dự báo; độ tin cậy; giải thích cơ chế; so sánh với bài báo.
 
 ## Kết quả chính so với baseline gốc T-GCN (Los-loop, test 20% cuối, 3 seed, RMSE / MAE trung bình 12 tầm 5…60 phút)
 
@@ -24,9 +26,10 @@ Cài đặt PyTorch độc lập của GRU, GCN, T-GCN (Zhao et al., 2019) và c
 | T-GCN-RTSP (+ hồ sơ theo giờ của cảm biến) | **6.69** ± 0.03 | **4.10** ± 0.09 | −11.1% / −6.2% | tốt nhất trong họ T-GCN |
 | Graph WaveNet + residual (2019) — CPU / GPU | **6.59** ± 0.12 / **6.57** ± 0.05 | **3.67** / **3.74** | −12.3% / −15.9% (CPU) | mạng nơ-ron tốt nhất; GPU tái lập CPU |
 | LightGBM + đặc trưng không gian–thời gian | **6.47** ± <0.01 | **3.60** | −14.0% / −17.7% | mô hình đơn tốt nhất |
-| Trộn LightGBM + Graph WaveNet-res theo tầm (trọng số fit trên validation) | **6.19** | **3.49** | **−17.6% / −20.1%** | **tốt nhất**; vượt T-GCN của bài báo ở 16/16 ô Bảng 1 |
+| Trộn LightGBM + Graph WaveNet-res theo tầm, chỉ thành viên CPU (bản cũ) | **6.19** | **3.49** | −17.6% / −20.1% | |
+| **Mô hình cuối: trộn theo tầm có thêm Graph WaveNet đầy đủ và STAEformer chạy GPU** (trọng số và thành viên chọn trên validation) | **6.17** | **3.46** | **−17.9% / −20.8%** | **tốt nhất**; vượt T-GCN của bài báo ở 16/16 ô Bảng 1 |
 
-SZ-taxi (mục tiêu ≠ 0; T-GCN gốc 4.69 / 3.35 là baseline): GRU **4.62** / **3.27**, LightGBM **4.49** / **3.17**, STID **4.44** / **3.14**, Graph WaveNet (GPU) **4.43** / **3.13**, trộn STID + LightGBM **4.40** / **3.11** (−6.2% / −7.2%).
+SZ-taxi (mục tiêu ≠ 0; T-GCN gốc 4.69 / 3.35 là baseline): GRU **4.62** / **3.27**, LightGBM **4.49** / **3.17**, STID **4.44** / **3.14**, STAEformer (GPU) **4.44** / **3.14**, Graph WaveNet (GPU) **4.43** / **3.13**, trộn cũ STID + LightGBM **4.40** / **3.11**, **mô hình cuối (trộn STAEformer + STID-res + Graph WaveNet + LightGBM) 4.36 / 3.08 (−7.0% / −8.1%)**.
 
 Phát hiện chính:
 - Phép chuẩn hóa ma trận kề của T-GCN chỉ giữ ~30% tín hiệu của chính nút ⇒ dự báo tầm ngắn kém cả persistence.
@@ -99,8 +102,12 @@ python analysis/modern_models.py --dataset losloop
 Các cấu hình nặng (STAEformer, Graph WaveNet cỡ đầy đủ, METR-LA/PEMS-BAY): xem [`LOCAL_RUN.md`](LOCAL_RUN.md). Kết quả GPU đã chạy được lưu trong `reports/external/`; kiểm tra và tổng hợp:
 
 ```bash
-python analysis/gpu_results.py        # kiểm tra số liệu GPU, suy ra chỉ số kiểu bài báo
-python analysis/baseline_compare.py   # bảng mọi mô hình so với baseline gốc T-GCN (in đậm số tốt hơn)
+python analysis/verify_gpu_runs.py    # kiểm tra toàn vẹn 42 run GPU (giao thức, cửa sổ test, chỉ số, checkpoint)
+python analysis/gpu_results.py        # tóm tắt số liệu GPU, suy ra chỉ số kiểu bài báo
+python analysis/paper_tests.py        # kiểm định cặp cho các câu hỏi của bài báo
+python analysis/baseline_compare.py   # bảng mọi mô hình so với baseline gốc T-GCN (in đậm số tốt hơn), DM so với T-GCN
+python analysis/paper_figures.py      # hình cho bài báo
+python tools/build_paper.py           # reports/PAPER_TGCN.md / .docx / .pdf
 ```
 
 ## 5. Phân tích và báo cáo

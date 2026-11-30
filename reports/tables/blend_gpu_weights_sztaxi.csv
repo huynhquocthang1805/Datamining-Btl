@@ -1,0 +1,5 @@
+,LightGBM,STID + res,GRU-RTP,GRU,Graph WaveNet (GPU),STAEformer (GPU)
+15 phút,0.0,0.35,0.0,0.0,0.25,0.4
+30 phút,0.0,0.3,0.0,0.0,0.25,0.45
+45 phút,0.0,0.4,0.0,0.0,0.25,0.35
+60 phút,0.05,0.35,0.0,0.0,0.2,0.4

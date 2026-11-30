@@ -140,7 +140,8 @@ def main():
     if LG in by and pref_deep in by:
         yt, a, t = mean_pred(by[LG]); _, bb, _ = mean_pred(by[pref_deep])
         ens['lgbm_plus_' + pref_deep] = (yt, (a + bb) / 2, t)
-    blend = [r for r in run_dirs(ds) if r['group'] == 'ensemble' and r['name'] == 'blend']
+    blends = {r['name']: r for r in run_dirs(ds) if r['group'] == 'ensemble' and r['name'] in ('blend', 'blend_gpu')}
+    final = min(blends, key=lambda t: blends[t]['metrics'].get('val_RMSE_cv2', np.inf)) if blends else None
     if 'gru_res_time' in by:
         ens['gru_res_time'] = mean_pred(by['gru_res_time'])
     if 'gru_rtp' in by:
@@ -159,12 +160,17 @@ def main():
                      'RMSE 15': m['per_horizon'][k15]['RMSE'], 'MAE 15': m['per_horizon'][k15]['MAE'],
                      'RMSE 60': m['per_horizon'][k60]['RMSE'], 'MAE 60': m['per_horizon'][k60]['MAE'],
                      'phút train/run': np.nan})
-    if blend:
-        m = view(blend[0]['metrics']); ks = list(m['per_horizon'])
+    short = {'lgbm_best': 'LightGBM', 'gwnet_res': 'Graph WaveNet-res', 'gru_res_time': 'GRU-RT',
+             'tgcn_rtsp': 'T-GCN-RTSP', 'gru_rtp': 'GRU-RTP', 'stid_res': 'STID-res', 'gru': 'GRU',
+             'gpu_gwnet_full_res': 'Graph WaveNet đầy đủ-res (GPU)', 'gpu_staeformer_full': 'STAEformer đầy đủ (GPU)',
+             'gpu_gwnet': 'Graph WaveNet (GPU)', 'gpu_staeformer': 'STAEformer (GPU)'}
+    for tag, br in blends.items():
+        m = view(br['metrics']); ks = list(m['per_horizon'])
         k15, k60 = (ks[2], ks[11]) if len(ks) >= 12 else (ks[0], ks[-1])
-        short = {'lgbm_best': 'LightGBM', 'gwnet_res': 'Graph WaveNet-res', 'gru_res_time': 'GRU-RT',
-                 'tgcn_rtsp': 'T-GCN-RTSP', 'gru_rtp': 'GRU-RTP', 'stid_res': 'STID-res', 'gru': 'GRU'}
-        rows.append({'name': 'ens_blend', 'Mô hình': 'Trộn theo tầm: ' + ' + '.join(short.get(x, x) for x in blend[0]['metrics'].get('members', [])),
+        w = np.array(br['metrics']['weights_per_horizon']).mean(0)
+        mem = [short.get(x, x) for x, wi in sorted(zip(br['metrics']['members'], w), key=lambda z: -z[1]) if wi >= 0.005]
+        rows.append({'name': f'ens_{tag}', 'Mô hình': ('Trộn theo tầm' + (' (có thành viên GPU)' if tag == 'blend_gpu' else ' (cũ)')
+                                                      + ': ' + ' + '.join(mem) + (' — mô hình cuối' if tag == final else '')),
                      'nhóm': 'ensemble', 'seed': 3, 'tham số': None, 'RMSE val': np.nan,
                      'RMSE': m['overall']['RMSE'], 'RMSE_sd': np.nan, 'MAE': m['overall']['MAE'], 'MAE_sd': np.nan,
                      'RMSE 15': m['per_horizon'][k15]['RMSE'], 'MAE 15': m['per_horizon'][k15]['MAE'],
@@ -208,13 +214,14 @@ def main():
     cand = {**{k: mean_pred(v) for k, v in by.items() if k in ('lgbm', 'lgbm_best', 'gru_rtp', 'tgcn_rtsp', 'stid_res', 'stid',
                                                                  'dcrnn', 'dcrnn_res', 'gwnet', 'gwnet_res') or k.startswith('gpu_')},
             **{f'ens_{k}': v for k, v in ens.items() if k != 'gru_res_time'},
-            **({'ens_blend': load_pred(blend[0]['dir'])} if blend else {})}
+            **{f'ens_{t}': load_pred(br['dir']) for t, br in blends.items()}}
     if ref is not None:
         lb = per_sample_loss(ref[0], ref[1], mask_zero)
         for k, (yt, yp, _) in cand.items():
             d, lo, hi, pv = pair_test(per_sample_loss(yt, yp, mask_zero), lb, block)
             a_lab = (lab(k) + (' (TB 3 seed)' if len(by.get(k, [])) > 1 else '')) if not k.startswith('ens_') else \
-                ('Trộn theo tầm (fit trên val)' if k == 'ens_blend' else
+                ('Trộn theo tầm cũ (fit trên val)' if k == 'ens_blend' else
+                 'Trộn theo tầm có thành viên GPU (fit trên val)' if k == 'ens_blend_gpu' else
                  f'Ensemble LightGBM + {LABEL.get(k[14:], k[14:])}' if k.startswith('ens_lgbm_plus_')
                  else f'Ensemble {LABEL.get(k[4:], k[4:])} (3 seed)')
             tests.append({'A': a_lab,
@@ -229,8 +236,9 @@ def main():
     print(tdf.round(4).to_string(index=False))
     # ---- error by traffic state (15 and 60 min)
     sub_rows = []
-    show = {k: v for k, v in [('naive', None), ('tgcn', None), ('gru_res_time', None), ('gru_rtp', None), (LG, None)]
-            if k in by or k == 'naive'}
+    nn_best = 'gwnet_res' if ds == 'losloop' else 'gpu_gwnet'       # best single neural network (section 6)
+    show = {k: v for k, v in [('naive', None), ('tgcn', None), ('gru_res_time', None), ('gru_rtp', None), (nn_best, None),
+                              (LG, None)] if k in by or k == 'naive'}
     preds = {}
     for k in show:
         if k == 'naive':
@@ -238,8 +246,8 @@ def main():
             preds[k] = load_pred(r[0]['dir'])
         else:
             preds[k] = mean_pred(by[k])
-    if blend:
-        preds['blend'] = load_pred(blend[0]['dir'])
+    if final:
+        preds['blend'] = load_pred(blends[final]['dir'])
     for k, (yt, yp, t) in preds.items():
         for hk, step in (('15 phút', 15 // iv - 1), ('60 phút', 60 // iv - 1)):
             ts = b.timestamps[t + step]
@@ -263,10 +271,7 @@ def main():
     colors = [ps.SERIES[6] if n.startswith('ens') else ps.SERIES[1] if n.startswith('lgbm') else
               ps.SERIES[2] if n in ('gru_rtp', 'tgcn_rtsp') else ps.SERIES[4] if n in modern or n.startswith('gpu_') else
               ps.NEUTRAL if n in ('naive', 'linear') else ps.SERIES[0] for n in d2['name']]
-    bars = ax.barh(y, d2['RMSE'], color=colors, height=.7)
-    for bar, n in zip(bars, d2['name']):
-        if n.startswith('gpu_'):
-            bar.set_hatch('///'); bar.set_edgecolor(ps.SURFACE)
+    ax.barh(y, d2['RMSE'], color=colors, height=.7)      # GPU runs are named "(GPU)" in the tick labels
     for yi, v in zip(y, d2['RMSE']):
         ax.text(v + 0.03, yi, f'{v:.2f}', va='center', fontsize=7.5, color=ps.INK2)
     ax.set(yticks=y, yticklabels=['T-GCN gốc (baseline)' if n == 'tgcn' else m for n, m in zip(d2['name'], d2['Mô hình'])],
@@ -277,7 +282,7 @@ def main():
             tick.set_fontweight('bold'); tick.set_color(ps.INK)
     from matplotlib.patches import Patch
     ax.legend(handles=[Patch(color=c, label=l) for c, l in ((ps.SERIES[6], 'ensemble / trộn'), (ps.SERIES[1], 'LightGBM'),
-                                                            (ps.SERIES[4], 'kiến trúc hiện đại (gạch chéo: chạy trên GPU)'),
+                                                            (ps.SERIES[4], 'kiến trúc hiện đại (CPU hoặc GPU)'),
                                                             (ps.SERIES[2], 'mạng + hồ sơ giờ'),
                                                             (ps.SERIES[0], 'GRU / T-GCN và cải tiến phần 1'),
                                                             (ps.NEUTRAL, 'baseline'))],

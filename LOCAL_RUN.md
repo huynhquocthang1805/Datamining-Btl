@@ -82,10 +82,5 @@ python tools/build_report.py && python tools/md2docx.py reports/BAO_CAO_TGCN.md 
 ## 5. Trạng thái (đã chạy)
 
 - **Đã chạy trên GPU:** `losloop:modern_gpu` và `sztaxi:modern_gpu` — 7 cấu hình × 3 seed × 2 bộ dữ liệu = 42 run. Bảng sai số từng run nằm trong `reports/external/modern_gpu_runs_*.csv`; đã kiểm tra (khớp tuyệt đối với tệp tóm tắt, sai số tăng theo tầm ở mọi run, Graph WaveNet + residual tái lập kết quả CPU) và đưa vào báo cáo (mục 11.8 và bảng tổng hợp đầu báo cáo).
-- **Chưa có:** tệp dự báo của các run GPU, nên chưa có kiểm định Diebold–Mariano, phân tích giờ cao điểm hay trộn theo tầm với chúng. Muốn bổ sung, commit (cần `-f` vì `results/` bị bỏ qua) ít nhất cấu hình tốt nhất của mỗi bộ dữ liệu:
-  ```bash
-  git add -f results/losloop/modern_gpu/gwnet_res/seed_*/{metrics.json,history.csv,config.json,test_predictions.npz,best.pt}
-  git add -f results/sztaxi/modern_gpu/gwnet/seed_*/{metrics.json,history.csv,config.json,test_predictions.npz,best.pt}
-  ```
-  `analysis/modern_models.py` sẽ đưa chúng vào bảng và kiểm định dưới tên `gpu_<cấu hình>`, và `analysis/blend.py --members lgbm_best gpu_gwnet_res gru_res_time` đưa chúng vào bản trộn.
+- **Đã có tệp dự báo** của cả 42 run GPU (`results/<dataset>/modern_gpu/`, đã commit). `analysis/verify_gpu_runs.py` kiểm tra lại từng run (giao thức, cửa sổ test, chỉ số tính lại, dừng sớm, checkpoint chạy lại trên CPU); các run đã được đưa vào kiểm định Diebold–Mariano, phân tích giờ cao điểm và bản trộn cuối (`results/<dataset>/ensemble/blend_gpu/`).
 - **Chưa chạy:** METR-LA / PEMS-BAY (mục 3).

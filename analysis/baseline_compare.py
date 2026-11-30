@@ -13,7 +13,7 @@ pooled metrics are derived exactly by analysis/gpu_results.py.
 import json
 import numpy as np
 import pandas as pd
-from common import ROOT, TAB, PAPER, run_dirs, val_rmse
+from common import ROOT, TAB, PAPER, run_dirs, val_rmse, load_pred
 
 EXT = ROOT / 'reports' / 'external'
 STEP_MIN = {'losloop': (5, 15, 30, 60), 'sztaxi': (15, 30, 45, 60)}
@@ -39,7 +39,8 @@ ENTRIES = {
         ('gpu_gwnet_full_res', 'Graph WaveNet + residual, cỡ đầy đủ (GPU)', 'gpu', 'gwnet_full_res', 1),
         ('gpu_staeformer_full', 'STAEformer cỡ đầy đủ (GPU)', 'gpu', 'staeformer_full', 1),
         ('lgbm_best', 'LightGBM v2 (đặc trưng KG–TG)', 'local', (('modern',), 'lgbm_best'), 1),
-        ('blend', 'Trộn theo tầm: LightGBM + Graph WaveNet-res (+ GRU-RT) — mô hình cuối', 'ens', 'blend', 1),
+        ('blend', 'Trộn theo tầm cũ (chỉ CPU)', 'ens', 'blend', 0),
+        ('final', 'FINAL', 'ens', 'final', 1),
     ],
     'sztaxi': [
         ('paper_tgcn', 'T-GCN — số trong bài báo', 'paper', 'tgcn', 1),
@@ -54,7 +55,8 @@ ENTRIES = {
         ('gpu_gwnet_full', 'Graph WaveNet cỡ đầy đủ (GPU)', 'gpu', 'gwnet_full', 1),
         ('gpu_staeformer', 'STAEformer (GPU)', 'gpu', 'staeformer', 1),
         ('lgbm_best', 'LightGBM v2 (đặc trưng KG–TG)', 'local', (('modern',), 'lgbm_best'), 1),
-        ('blend', 'Trộn theo tầm: STID-res + LightGBM (+ GRU-RTP, GRU) — mô hình cuối', 'ens', 'blend', 1),
+        ('blend', 'Trộn theo tầm cũ (chỉ CPU)', 'ens', 'blend', 0),
+        ('final', 'FINAL', 'ens', 'final', 1),
     ],
 }
 
@@ -100,16 +102,35 @@ def local(ds, groups, name):
     return agg(rows)
 
 
+SHORT = {'lgbm_best': 'LightGBM', 'gwnet_res': 'Graph WaveNet-res', 'gru_res_time': 'GRU-RT', 'tgcn_rtsp': 'T-GCN-RTSP',
+         'gru_rtp': 'GRU-RTP', 'stid_res': 'STID-res', 'stid': 'STID', 'gru': 'GRU', 'gpu_gwnet_res': 'Graph WaveNet-res (GPU)',
+         'gpu_gwnet': 'Graph WaveNet (GPU)', 'gpu_gwnet_full_res': 'Graph WaveNet đầy đủ-res (GPU)',
+         'gpu_gwnet_full': 'Graph WaveNet đầy đủ (GPU)', 'gpu_staeformer': 'STAEformer (GPU)',
+         'gpu_staeformer_full': 'STAEformer đầy đủ (GPU)'}
+
+
 def ensemble(ds, tag):
-    f = ROOT / 'results' / ds / 'ensemble' / tag / 'metrics.json'
+    t = final_tag(ds) if tag == 'final' else tag
+    f = ROOT / 'results' / ds / 'ensemble' / t / 'metrics.json'
     if not f.is_file():
         return None
-    x = from_metrics(json.loads(f.read_text()), ds)
+    m = json.loads(f.read_text())
+    x = from_metrics(m, ds)
     x['n'] = 1
+    if tag == 'final':        # name the chosen blend by its members with a non-zero weight
+        w = np.array(m['weights_per_horizon']).mean(0)
+        mem = [SHORT.get(k, k) for k, wi in sorted(zip(m['members'], w), key=lambda z: -z[1]) if wi >= 0.005]
+        x['label'] = 'Mô hình cuối: trộn theo tầm' + (' (có thành viên GPU)' if t == 'blend_gpu' else '')
+        x['members_text'] = ' + '.join(mem)
+        x['tag'] = t
     return x
 
 
 def gpu(ds, cfg):
+    """GPU runs: from their result folders when present (full metrics incl. targets != 0 per
+    step), otherwise from the per-run table the user sent (reports/external)."""
+    if any(r['group'] == 'modern_gpu' and r['name'] == cfg for r in run_dirs(ds)):
+        return local(ds, ('modern_gpu',), cfg)
     f = EXT / f'modern_gpu_runs_{ds}.csv'
     if not f.is_file():
         return None
@@ -130,6 +151,35 @@ def gpu(ds, cfg):
     return agg(rows) if rows else None
 
 
+def test_preds(ds, kind, src):
+    """Test predictions (seed-averaged) of an entry, for the paired test against the baseline."""
+    if kind == 'local':
+        rs = [r for r in run_dirs(ds) if r['group'] in src[0] and r['name'] == src[1]]
+    elif kind == 'gpu':
+        rs = [r for r in run_dirs(ds) if r['group'] == 'modern_gpu' and r['name'] == src]
+    elif kind == 'ens':
+        d = ROOT / 'results' / ds / 'ensemble' / (final_tag(ds) if src == 'final' else src)
+        return load_pred(d) if (d / 'test_predictions.npz').is_file() else None
+    else:
+        return None
+    if not rs:
+        return None
+    ps = [load_pred(r['dir']) for r in rs]
+    return ps[0][0], np.mean([p[1] for p in ps], axis=0), ps[0][2]
+
+
+def final_tag(ds):
+    """The blend chosen on validation (2-fold CV RMSE of the blend weights)."""
+    best, tag = np.inf, 'blend'
+    for t in ('blend', 'blend_gpu'):
+        f = ROOT / 'results' / ds / 'ensemble' / t / 'metrics.json'
+        if f.is_file():
+            v = json.loads(f.read_text()).get('val_RMSE_cv2', np.inf)
+            if v < best:
+                best, tag = v, t
+    return tag
+
+
 def paper(ds, key):
     x = {'n': np.nan}
     for k in CUM_MIN:
@@ -146,11 +196,27 @@ def main():
                  'ens': lambda: ensemble(ds, src), 'gpu': lambda: gpu(ds, src)}[kind]()
             if x is None:
                 print('missing', ds, key); continue
-            rows.append({'key': key, 'label': label, 'kind': kind, 'summary': summ, **x})
+            rows.append({'key': key, 'label': label, 'kind': kind, 'summary': summ, **x})   # x may override label
         df = pd.DataFrame(rows)
         if df.empty or not {'tgcn', 'paper_tgcn'} <= set(df.key):
             print(f'{ds}: the T-GCN baseline runs are missing (results/ is not in git) - table left unchanged')
             continue
+        # paired Diebold-Mariano test of every entry against the reproduced T-GCN (strict protocol)
+        from modern_models import pair_test, per_sample_loss
+        ref = test_preds(ds, 'local', (('main',), 'tgcn'))
+        lb = per_sample_loss(ref[0], ref[1], ds == 'sztaxi')
+        tests = []
+        for key, label, kind, src, summ in entries:
+            if key not in set(df.key):
+                continue
+            tp = test_preds(ds, kind, src) if key != 'tgcn' else None
+            if tp is None:
+                tests.append((np.nan,) * 4); continue
+            assert np.array_equal(tp[2], ref[2])
+            tests.append(pair_test(per_sample_loss(tp[0], tp[1], ds == 'sztaxi'), lb, 12 if ds == 'losloop' else 4))
+        # ΔRMSE (seed-averaged prediction minus T-GCN) with its 95% block-bootstrap interval, DM p-value
+        df[['dRMSE_vs_tgcn', 'ci_lo', 'ci_hi', 'DM_p_vs_tgcn']] = np.array(tests, dtype=float)
+        df['ref_RMSE_tgcn_ens'] = float(np.sqrt(lb.mean()))     # RMSE of the seed-averaged T-GCN prediction
         base = df.set_index('key')
         for c in ('RMSE', 'MAE', 'RMSE_nz', 'MAE_nz'):
             if c in df:

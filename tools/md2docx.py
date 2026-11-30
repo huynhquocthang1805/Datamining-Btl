@@ -7,6 +7,7 @@ blocks, block quotes).
 import re
 import sys
 from pathlib import Path
+import numpy as np
 from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -15,6 +16,24 @@ from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
 INLINE = re.compile(r'(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)')
+EQ = re.compile(r'^\$\$\s*(.+?)\s*\$\$\s*$')          # a display equation on one line: $$ latex $$
+
+
+def render_equation(tex, out_dir):
+    """Render one display equation with matplotlib's mathtext (no LaTeX install needed); cached by content."""
+    import hashlib
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    out_dir.mkdir(parents=True, exist_ok=True)
+    f = out_dir / f'eq_{hashlib.md5(tex.encode()).hexdigest()[:12]}.png'
+    if not f.is_file():
+        with plt.rc_context({'mathtext.fontset': 'cm'}):
+            fig = plt.figure(figsize=(0.01, 0.01))
+            fig.text(0, 0, f'${tex}$', fontsize=13, color='#111111')
+            fig.savefig(f, dpi=220, bbox_inches='tight', pad_inches=0.03, facecolor='white')
+            plt.close(fig)
+    return f
 
 
 def add_runs(par, text, size=None):
@@ -38,11 +57,23 @@ def shade(cell, hex_fill):
     shd.set(qn('w:fill'), hex_fill); tcPr.append(shd)
 
 
-def add_table(doc, rows):
+def add_table(doc, rows, total_cm=17.0):
     cells = [[c.strip() for c in r.strip().strip('|').split('|')] for r in rows]
     header, body = cells[0], [r for r in cells[2:]]
     t = doc.add_table(rows=1 + len(body), cols=len(header))
     t.style = 'Table Grid'; t.alignment = WD_TABLE_ALIGNMENT.CENTER
+    # column widths follow the longest word / text of each column, so label columns are not squeezed
+    plain = lambda x: re.sub(r'[*`]', '', x)
+    need = []
+    for j in range(len(header)):
+        col = [plain(header[j])] + [plain(r[j]) if j < len(r) else '' for r in body]
+        longest_word = max((len(w) for c in col for w in c.split()), default=4)
+        need.append(min(max(longest_word, np.percentile([len(c) for c in col], 75) / 2.2, 5), 34))
+    widths = [Cm(total_cm * w / sum(need)) for w in need]
+    t.autofit = False
+    for row in t.rows:
+        for j, c in enumerate(row.cells):
+            c.width = widths[j]
     for j, h in enumerate(header):
         c = t.cell(0, j); c.text = ''
         add_runs(c.paragraphs[0], h, Pt(8.5)); c.paragraphs[0].runs and setattr(c.paragraphs[0].runs[0], 'bold', True)
@@ -77,9 +108,19 @@ def convert(md_path, out_path):
             j = i + 1; buf = []
             while j < len(lines) and not lines[j].startswith('```'):
                 buf.append(lines[j]); j += 1
-            p = doc.add_paragraph(); r = p.add_run('\n'.join(buf)); r.font.name = 'Consolas'; r.font.size = Pt(9)
+            widest = max((len(b) for b in buf), default=0)
+            p = doc.add_paragraph(); r = p.add_run('\n'.join(buf)); r.font.name = 'Consolas'
+            r.font.size = Pt(9 if widest <= 92 else max(6.0, 9 * 92 / widest))      # keep long lines on one line
             p.paragraph_format.left_indent = Cm(0.5)
             i = j + 1; continue
+        m = EQ.match(line)
+        if m:
+            from PIL import Image
+            f = render_equation(m.group(1), md_path.parent / 'figures' / 'eq')
+            w_px = Image.open(f).size[0]
+            doc.add_picture(str(f), width=Cm(min(16.0, w_px / 220 * 2.54 * 0.92)))
+            doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
+            i += 1; continue
         if line.startswith('|') and i + 1 < len(lines) and re.match(r'^\|?\s*:?-{2,}', lines[i + 1]):
             j = i; rows = []
             while j < len(lines) and lines[j].startswith('|'):
@@ -100,6 +141,7 @@ def convert(md_path, out_path):
             if img.is_file():
                 doc.add_picture(str(img), width=Cm(16.5))
                 doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
+                doc.paragraphs[-1].paragraph_format.keep_with_next = True      # caption stays with its figure
             cap = doc.add_paragraph(); cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
             r = cap.add_run(m.group(1)); r.italic = True; r.font.size = Pt(10)
             i += 1; continue
@@ -119,11 +161,16 @@ def convert(md_path, out_path):
         if not line.strip():
             i += 1; continue
         buf = [line.strip()]; j = i + 1
-        while j < len(lines) and lines[j].strip() and not re.match(r'^(#|\||!\[|```|>|\s*[-*]\s|\s*\d+\.\s)', lines[j]):
+        while j < len(lines) and lines[j].strip() and not re.match(r'^(#|\||!\[|```|>|\$\$|\s*[-*]\s|\s*\d+\.\s)', lines[j]):
             buf.append(lines[j].strip()); j += 1
         p = doc.add_paragraph(); p.paragraph_format.space_after = Pt(6)
-        p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-        add_runs(p, ' '.join(buf)); i = j
+        text = ' '.join(buf)
+        if re.match(r'^\*Bảng [A-Z]?\d+\.', text) and j < len(lines) and (
+                j + 1 < len(lines) and (lines[j + 1].startswith('|') or not lines[j].strip() and lines[j + 1].startswith('|'))):
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER; p.paragraph_format.keep_with_next = True   # table caption above its table
+        else:
+            p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+        add_runs(p, text); i = j
     doc.save(out_path)
     print('Saved', out_path)
 

@@ -25,7 +25,9 @@ NAMES = {'lgbm': 'LightGBM', 'lgbm_v2': 'LightGBM v2', 'lgbm_best': 'LightGBM', 
          'tgcn_selfsep': 'T-GCN tách self', 'dcrnn': 'DCRNN-lite', 'gwnet': 'Graph WaveNet',
          'gwnet_res': 'Graph WaveNet + res', 'gru': 'GRU', 'stid': 'STID',
          'gpu_gwnet': 'Graph WaveNet (GPU)', 'gpu_gwnet_res': 'Graph WaveNet + res (GPU)',
-         'gpu_staeformer': 'STAEformer (GPU)', 'gpu_staeformer_full': 'STAEformer đầy đủ (GPU)'}
+         'gpu_staeformer': 'STAEformer (GPU)', 'gpu_staeformer_full': 'STAEformer đầy đủ (GPU)',
+         'gpu_gwnet_full_res': 'Graph WaveNet đầy đủ + res (GPU)', 'gpu_gwnet_full': 'Graph WaveNet đầy đủ (GPU)',
+         'gpu_staeformer_full_res': 'STAEformer đầy đủ + res (GPU)'}
 
 
 def member_runs(ds, name):
@@ -59,6 +61,19 @@ def simplex(m, step=0.05):
             yield np.array([*c, n - sum(c)]) / n
 
 
+def gram(P, y, mask):
+    """Sufficient statistics of the blend MSE: mean((sum_m w_m P_m - y)^2) = w'Gw - 2w'c + yy."""
+    Pm = P[:, mask]                                                      # [M, n]
+    ym = y[mask]
+    return Pm @ Pm.T / ym.size, Pm @ ym / ym.size, float(ym @ ym) / ym.size
+
+
+def best_weights(G, c, yy, grid):
+    mse = np.einsum('km,mn,kn->k', grid, G, grid) - 2 * grid @ c + yy
+    i = int(np.argmin(mse))
+    return grid[i], float(mse[i])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dataset', default='losloop')
@@ -70,39 +85,56 @@ def main():
     data = {m: val_test_preds(ds, m) for m in a.members}
     yv = data[a.members[0]][0]; yt = data[a.members[0]][2]; t = data[a.members[0]][4]
     H = yv.shape[1]
-    W = np.zeros((H, len(a.members)))
+    M = len(a.members)
+    grid = np.array(list(simplex(M)))
+    W = np.zeros((H, M))
     pt = np.zeros_like(yt, dtype=np.float64)
+    pv = np.zeros_like(yv, dtype=np.float64)
+    S = yv.shape[0]
+    folds = [np.arange(S) < S // 2, np.arange(S) >= S // 2]            # two blocks of consecutive windows
+    sse_fit = sse_cv = n_obs = 0.0
     for k in range(H):
-        vk = np.stack([data[m][1][:, k] for m in a.members])               # [M,S,N]
-        tk = np.stack([data[m][3][:, k] for m in a.members])
+        vk = np.stack([data[m][1][:, k] for m in a.members]).astype(np.float64)   # [M,S,N]
+        tk = np.stack([data[m][3][:, k] for m in a.members]).astype(np.float64)
         mk = (yv[:, k] != 0) if mask_zero else np.ones_like(yv[:, k], bool)
-        best, bw = np.inf, None
-        for w in simplex(len(a.members)):
-            e = np.tensordot(w, vk, 1) - yv[:, k]
-            mse = (e[mk] ** 2).mean()
-            if mse < best:
-                best, bw = mse, w
+        y = yv[:, k].astype(np.float64)
+        bw, mse = best_weights(*gram(vk.reshape(M, -1), y.ravel(), mk.ravel()), grid)
         W[k] = bw
         pt[:, k] = np.tensordot(bw, tk, 1)
+        pv[:, k] = np.tensordot(bw, vk, 1)
+        sse_fit += mse * mk.sum(); n_obs += mk.sum()
+        for f in range(2):          # honest estimate for choosing between member sets: fit on one half, score the other
+            tr, te = folds[1 - f], folds[f]
+            wf, _ = best_weights(*gram(vk[:, tr].reshape(M, -1), y[tr].ravel(), mk[tr].ravel()), grid)
+            e = np.tensordot(wf, vk[:, te], 1) - y[te]
+            sse_cv += float((e[mk[te]] ** 2).sum())
+    val_fit, val_cv = float(np.sqrt(sse_fit / n_obs)), float(np.sqrt(sse_cv / n_obs))
     sc = horizon_metrics(yt, pt, b.interval_min)
     if (yt == 0).any():
         sc['masked_nonzero'] = horizon_metrics(yt, pt, b.interval_min, mask_zero=True)
     out = ROOT / 'results' / ds / 'ensemble' / a.tag
     out.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(out / 'test_predictions.npz', y_true=yt, y_pred=pt.astype(np.float32), time_indices=t)
+    np.savez_compressed(out / 'val_predictions.npz', y_true=yv, y_pred=pv.astype(np.float32))
     save_json({**sc, 'dataset': ds, 'model': a.tag, 'seed': 0, 'caution': '', 'members': a.members,
-               'weights_per_horizon': W.tolist()}, out / 'metrics.json')
+               'weights_per_horizon': W.tolist(), 'val_RMSE_fit': val_fit, 'val_RMSE_cv2': val_cv},
+              out / 'metrics.json')
     wdf = pd.DataFrame(W, columns=[NAMES.get(m, m) for m in a.members],
                        index=[f'{(k + 1) * b.interval_min} phút' for k in range(H)])
     wdf.to_csv(TAB / f'{a.tag}_weights_{ds}.csv')
+    # small summary kept in git (results/ is not), so the reports can be rebuilt from reports/tables alone
+    view_ = sc.get('masked_nonzero', sc) if mask_zero else sc
+    save_json({'members': a.members, 'weights_per_horizon': W.tolist(), 'val_RMSE_fit': val_fit, 'val_RMSE_cv2': val_cv,
+               'test_RMSE': view_['overall']['RMSE'], 'test_MAE': view_['overall']['MAE']}, TAB / f'{a.tag}_summary_{ds}.json')
     view = sc.get('masked_nonzero', sc) if mask_zero else sc
     print(wdf.round(2).to_string())
-    print(f"{a.tag}: test RMSE {view['overall']['RMSE']:.3f} MAE {view['overall']['MAE']:.3f}")
+    print(f"{a.tag}: validation RMSE {val_fit:.4f} (fit) / {val_cv:.4f} (2-fold CV) | "
+          f"test RMSE {view['overall']['RMSE']:.3f} MAE {view['overall']['MAE']:.3f}")
     fig, ax = plt.subplots(figsize=(8, 3.4))
     x = np.arange(H) + 1
     bottom = np.zeros(H)
     for i, col in enumerate(wdf.columns):
-        ax.bar(x * b.interval_min, wdf[col], bottom=bottom, width=b.interval_min * 0.8, color=ps.SERIES[[3, 2, 0, 6, 4][i % 5]],
+        ax.bar(x * b.interval_min, wdf[col], bottom=bottom, width=b.interval_min * 0.8, color=ps.SERIES[[3, 2, 0, 6, 4, 7, 5, 1][i]],
                label=col)
         bottom += wdf[col].values
     ax.set(xlabel='Tầm dự báo (phút)', ylabel='Trọng số (fit trên validation)', ylim=(0, 1),

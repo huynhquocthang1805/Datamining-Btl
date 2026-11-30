@@ -30,7 +30,7 @@ MODERN_TESTS
 
 Năm kết luận:
 
-1. **Mô hình tốt nhất mới là trộn theo tầm LightGBM + Graph WaveNet-residual (+ GRU-RT): RMSE 6.19 / MAE 3.49** — giảm 10% RMSE so với ensemble GRU-RT (p = 0.0002), **18% RMSE và 20% MAE so với T-GCN gốc**, 17% / 16% so với GRU.
+1. **Trộn theo tầm LightGBM + Graph WaveNet-residual (+ GRU-RT), chỉ gồm thành viên CPU, đạt RMSE 6.19 / MAE 3.49.** Mức này giảm 10% RMSE so với ensemble GRU-RT (p = 0.0002), **18% RMSE và 20% MAE so với T-GCN gốc**, 17% / 16% so với GRU. Sau khi có các run GPU, bản trộn có thêm Graph WaveNet đầy đủ và STAEformer được chọn trên validation, đạt {{LL.final.RMSE}} / {{LL.final.MAE}} (mục 11.9).
 2. **LightGBM với đặc trưng thiết kế tay là mô hình đơn tốt nhất (6.47 / 3.60)**, cực kỳ ổn định giữa các seed (± 0.001), hơn ensemble GRU-RT có ý nghĩa (p = 0.03).
 3. **Kiến trúc hiện đại: kết quả phân hóa.** **Graph WaveNet + residual (6.59 ± 0.12 / 3.67)** là mô hình đơn tốt thứ hai và là mạng nơ-ron tốt nhất (p = 0.003 so với ensemble GRU-RT) — nhưng *không có residual* thì chỉ 6.86 (không khác biệt có ý nghĩa). STID (7.43 ± 0.21) và DCRNN-lite (7.56–7.86) kém hơn ensemble GRU-RT có ý nghĩa.
 4. **Đưa hồ sơ theo giờ vào mạng nơ-ron giúp ở tầm xa** (GRU-RTP 60 phút: 7.95 so với 8.39 của GRU-RT; T-GCN-RTSP 6.69) nhưng làm tệ đi ở 5 phút và **chưa có ý nghĩa thống kê** so với GRU-RT (p = 0.56 và 0.08).
@@ -125,12 +125,28 @@ Phân tích:
 
 1. **Los-loop: cỡ đầy đủ không giúp, STAEformer quá khớp.** Graph WaveNet cỡ đầy đủ (301 nghìn tham số) kém cỡ gọn cả khi không residual (6.752 so với 6.693) lẫn có residual (6.685 so với 6.565). STAEformer là kiến trúc kém nhất và kém ổn định nhất: cỡ gọn 7.628 ± 0.533 — **là cấu hình GPU duy nhất có RMSE kém T-GCN gốc (+1.5%)** — cỡ đầy đủ 7.220 ± 0.431; epoch tốt nhất chỉ 2–15, và seed tốt nhất (6.79–7.03) cách seed tệ nhất (7.65–8.10) 0.9–1.3 mph. Với ~1 400 cửa sổ train, attention theo thời gian và theo nút có quá nhiều bậc tự do (mục 11.3).
 2. **Residual giúp ở Los-loop, hại ở SZ-taxi** — cùng kiến trúc, cùng máy: Graph WaveNet 6.693 → 6.565 trên Los-loop nhưng 4.428 → 4.464 trên SZ-taxi, đúng như kết luận về tính chất dữ liệu ở mục 10.
-3. **SZ-taxi: kích thước gần như không quan trọng** — cả 7 cấu hình nằm trong 0.04 RMSE (4.428–4.464, mục tiêu ≠ 0) và ngang STID (4.445): với thông tin đầu vào hiện có, bộ dữ liệu nhiễu này có "trần" khoảng 4.40–4.45. Graph WaveNet cỡ gọn là mô hình đơn tốt nhất về số (4.428, −5.7% so với T-GCN gốc), nhưng chỉ hơn STID 0.017 (< 2 độ lệch chuẩn giữa các seed) nên chưa thể kết luận khi chưa có kiểm định cặp.
-4. **Hạn chế:** chỉ có bảng sai số, chưa có tệp dự báo, nên chưa làm được kiểm định Diebold–Mariano, phân tích giờ cao điểm, conformal hay trộn theo tầm với các mô hình GPU. Nếu chép các thư mục `results/<dataset>/modern_gpu/<cấu hình>/seed_*/` (cần `metrics.json`, `history.csv`, `config.json`, `test_predictions.npz` và `best.pt` hoặc `val_predictions.npz`) vào repo (`git add -f`, vì `results/` bị bỏ qua), `analysis/modern_models.py` tự đưa chúng vào bảng và kiểm định (dưới tên `gpu_<cấu hình>`), còn `analysis/blend.py --members lgbm_best gpu_gwnet_res ...` đưa chúng vào bản trộn.
+3. **SZ-taxi: kích thước gần như không quan trọng** — cả 7 cấu hình nằm trong 0.04 RMSE (4.428–4.464, mục tiêu ≠ 0) và ngang STID (4.445). Với thông tin đầu vào hiện có, bộ dữ liệu nhiễu này có "trần" khoảng 4.40–4.45. Graph WaveNet cỡ gọn là mô hình đơn tốt nhất về số (4.428, −5.7% so với T-GCN gốc), nhưng kiểm định cặp cho thấy nó không khác STID ({{SZT.q1.p:p}}).
+4. **Tệp dự báo của 42 run GPU (đã đẩy lên) qua kiểm tra toàn vẹn** (`analysis/verify_gpu_runs.py`). Các run dùng cùng giao thức và cùng cửa sổ test với mọi mô hình khác; chỉ số tính lại khớp `metrics.json`; checkpoint chạy lại trên CPU cho đúng dự báo đã lưu:
+
+P_VERIFY_TABLE
+
+Kiểm định cặp cho các câu hỏi về phần cứng, kích thước và residual:
+
+P_TESTS_LL
+
+P_TESTS_SZ
 
 ### 11.9 Mô hình cuối cùng mới và cách đọc lên để dự báo
 
-Theo validation, **LightGBM (v2, 127 lá) là mô hình đơn tốt nhất**, **Graph WaveNet + residual là mạng nơ-ron tốt nhất**, và **trộn theo tầm hai mô hình này (+ GRU-RT với trọng số nhỏ) là dự báo cuối cùng** cho Los-loop. Các tệp trong `models/`: `losloop_lgbm/` (LightGBM), `losloop_gwnet_res.pt` (Graph WaveNet, seed tốt nhất theo validation), `losloop_gru_res_time_seed*.pt` (GRU-RT); SZ-taxi: `sztaxi_lgbm/`, `sztaxi_stid.pt` (Graph WaveNet chạy GPU nhỉnh hơn STID nhưng chưa có checkpoint trong repo, nên bản trộn SZ-taxi vẫn là STID-res + LightGBM). Mô hình LightGBM là một thư mục:
+Theo validation, **LightGBM (v2, 127 lá) là mô hình đơn tốt nhất** và **Graph WaveNet + residual là mạng nơ-ron tốt nhất** trên Los-loop. **Dự báo cuối cùng là bản trộn theo tầm có thêm thành viên GPU**: bộ thành viên được chọn bằng RMSE validation kiểm định chéo hai nửa, không nhìn test.
+
+P_BLEND_SELECT
+
+P_BLEND_W_LL
+
+P_BLEND_W_SZ
+
+So với bản cũ, bản mới tốt hơn {{LLT.q8.d:+.3f}} trên Los-loop ({{LLT.q8.p:p}}, chưa có ý nghĩa) và {{SZT.q7.d:+.3f}} trên SZ-taxi ({{SZT.q7.p:p}}). Các tệp trong `models/`: `losloop_lgbm/` (LightGBM), `losloop_gwnet_res.pt` (Graph WaveNet, seed tốt nhất theo validation), `losloop_gru_res_time_seed*.pt` (GRU-RT); SZ-taxi: `sztaxi_lgbm/`, `sztaxi_stid.pt`. Checkpoint của các run GPU nằm trong `results/<dataset>/modern_gpu/<cấu hình>/seed_*/best.pt` và được nạp bằng cùng lệnh `predict.py`. Mô hình LightGBM là một thư mục:
 
 | Tệp | Nội dung |
 |---|---|

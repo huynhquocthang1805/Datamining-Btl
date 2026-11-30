@@ -17,7 +17,7 @@ Chúng tôi cài đặt lại GRU, GCN và T-GCN (Zhao et al., 2019) bằng PyTo
 
 **Cải tiến nâng cao (mục 11).** Áp dụng thêm kiến trúc hiện đại (STID, DCRNN, Graph WaveNet, STAEformer), một mô hình khai phá dữ liệu cổ điển (LightGBM với ~50 đặc trưng không gian–thời gian) và trộn theo từng tầm dự báo với trọng số học trên validation:
 
-7. **Kết quả tốt nhất: trộn LightGBM + Graph WaveNet-residual theo tầm, RMSE 6.19 / MAE 3.49 trên Los-loop** — giảm 18% RMSE và 20% MAE so với T-GCN gốc, 10% so với ensemble GRU-RT (p = 0.0002); theo cách tính của bài báo: "15 phút" 4.74 / 2.75 và "60 phút" 6.19 / 3.49 so với 5.13 / 3.18 và 7.27 / 4.60 của T-GCN trong bài báo. Trên SZ-taxi: trộn STID + LightGBM 4.40 / 3.11 (mục tiêu ≠ 0), giảm 4.7% so với GRU và 6.2% so với T-GCN gốc.
+7. **Kết quả tốt nhất (mô hình cuối, chọn hoàn toàn bằng validation): trộn theo tầm LightGBM + Graph WaveNet + STAEformer, RMSE 6.174 / MAE 3.459 trên Los-loop**, tức −17.9% RMSE và −20.8% MAE so với T-GCN gốc (p < 0.001). Theo cách tính của bài báo, mô hình đạt "15 phút" 4.726 / 2.722 và "60 phút" 6.174 / 3.459, so với 5.126 / 3.180 và 7.268 / 4.602 của T-GCN trong bài báo. Trên SZ-taxi, mô hình đạt 4.364 / 3.075 (mục tiêu ≠ 0), tức −7.0% / −8.1% so với T-GCN gốc. Các thành viên chạy GPU chỉ được đưa vào sau khi kiểm tra toàn vẹn và vì chúng làm giảm RMSE validation (mục 11.8–11.9). Bản trộn cũ, chỉ gồm thành viên CPU, đạt 6.190 / 3.494 và 4.402 / 3.106.
 8. **Chìa khóa là kiến thức miền, không phải kiến trúc:** đặc trưng quan trọng nhất là *hồ sơ tốc độ theo khung giờ của từng cảm biến* (~50–65% tầm quan trọng). Nhờ nó, giờ cao điểm — điểm yếu ở trên — được khắc phục: lần đầu có mô hình thắng persistence trong cao điểm ở 15 phút, và giảm 19% MAE ở 60 phút.
 9. **Kiến trúc hiện đại: phụ thuộc dữ liệu và cách đặt bài toán.** Trên Los-loop (5 ngày train), STID và DCRNN-lite quá khớp (7.43, 7.56), còn **Graph WaveNet + residual là mạng nơ-ron tốt nhất (6.59 / 3.67)**; trên SZ-taxi (22 ngày) các mô hình tự học hồ sơ theo giờ (STID, Graph WaveNet) lại dẫn đầu. **Chạy trên GPU** (7 cấu hình × 3 seed × 2 bộ dữ liệu; số liệu đã kiểm tra, khớp tuyệt đối — mục 11.8): cỡ đầy đủ theo bài gốc không tốt hơn cỡ gọn; STAEformer quá khớp và không ổn định trên Los-loop (cỡ đầy đủ 7.22 ± 0.43, cỡ gọn còn kém T-GCN gốc); Graph WaveNet + residual tái lập đúng kết quả CPU (6.565 ± 0.052); trên SZ-taxi Graph WaveNet (GPU) là mô hình đơn tốt nhất (4.428, −5.7% so với T-GCN gốc), ngang STID. Dữ liệu lớn (METR-LA / PEMS-BAY) là bước tiếp theo: `LOCAL_RUN.md`.
 
@@ -52,7 +52,7 @@ Chúng tôi cài đặt lại GRU, GCN và T-GCN (Zhao et al., 2019) bằng PyTo
 | Graph WaveNet + residual, cỡ đầy đủ (GPU) | chạy lại (GPU của bạn) | **4.938** / **2.883** / **0.916** / **0.873** | **5.745** / **3.258** / **0.902** / **0.828** | **6.282** / **3.525** / **0.893** / **0.794** | **6.685** / **3.736** / **0.886** / **0.767** | -8.0% / -18.8% |
 | STAEformer cỡ đầy đủ (GPU) | chạy lại (GPU của bạn) | 5.712 / 3.363 / 0.903 / 0.830 | 6.358 / **3.638** / 0.892 / 0.789 | 6.829 / **3.857** / 0.884 / 0.757 | **7.220** / **4.051** / **0.877** / 0.728 | -0.7% / -12.0% |
 | LightGBM v2 (đặc trưng KG–TG) | chạy lại (CPU) | **4.912** / **2.815** / **0.916** / **0.875** | **5.676** / **3.172** / **0.903** / **0.832** | **6.132** / **3.410** / **0.896** / **0.804** | **6.467** / **3.595** / **0.890** / **0.782** | -11.0% / -21.9% |
-| Trộn theo tầm: LightGBM + Graph WaveNet-res (+ GRU-RT) — mô hình cuối | chạy lại (CPU) | **4.736** / **2.753** / **0.919** / **0.883** | **5.427** / **3.082** / **0.908** / **0.847** | **5.858** / **3.310** / **0.900** / **0.821** | **6.190** / **3.494** / **0.895** / **0.800** | -14.8% / -24.1% |
+| Mô hình cuối: trộn theo tầm (có thành viên GPU) | chạy lại (CPU) | **4.726** / **2.722** / **0.919** / **0.884** | **5.411** / **3.047** / **0.908** / **0.848** | **5.842** / **3.274** / **0.901** / **0.822** | **6.174** / **3.459** / **0.895** / **0.801** | -15.1% / -24.8% |
 
 *Mỗi ô: RMSE / MAE / Accuracy / R², tính như bài báo (sai số gộp các bước 1…k; tầm k = 3, 6, 9, 12 bước 5 phút). Δ = thay đổi so với baseline (âm là tốt hơn).*
 
@@ -75,7 +75,7 @@ Chúng tôi cài đặt lại GRU, GCN và T-GCN (Zhao et al., 2019) bằng PyTo
 | Graph WaveNet + residual, cỡ đầy đủ (GPU) | GPU của bạn | 3 | **6.685** ± 0.129 | **3.736** ± 0.062 | **4.07** / **2.50** | **5.63** / **3.22** | **6.77** / **3.81** | **7.93** / **4.46** | -11.1% / -14.5% |
 | STAEformer cỡ đầy đủ (GPU) | GPU của bạn | 3 | **7.220** ± 0.431 | **4.051** ± 0.173 | 5.11 / 3.15 | 6.20 / **3.55** | **7.24** / **4.06** | **8.45** / **4.74** | -3.9% / -7.3% |
 | LightGBM v2 (đặc trưng KG–TG) | CPU | 3 | **6.467** ± <0.001 | **3.595** ± 0.005 | **3.97** / **2.41** | **5.66** / **3.19** | **6.60** / **3.68** | **7.48** / **4.22** | -14.0% / -17.7% |
-| Trộn theo tầm: LightGBM + Graph WaveNet-res (+ GRU-RT) — mô hình cuối | CPU | gộp 3 seed | **6.190** | **3.494** | **3.91** / **2.39** | **5.37** / **3.08** | **6.29** / **3.56** | **7.20** / **4.11** | -17.6% / -20.1% |
+| Mô hình cuối: trộn theo tầm (có thành viên GPU) | CPU | gộp 3 seed | **6.174** | **3.459** | **3.91** / **2.37** | **5.36** / **3.03** | **6.27** / **3.52** | **7.20** / **4.10** | -17.9% / -20.8% |
 
 *"5 phút … 60 phút" = RMSE / MAE tại đúng bước đó; ± = độ lệch chuẩn giữa các seed. Δ so với T-GCN gốc (âm là tốt hơn).*
 
@@ -96,7 +96,7 @@ Chúng tôi cài đặt lại GRU, GCN và T-GCN (Zhao et al., 2019) bằng PyTo
 | Graph WaveNet cỡ đầy đủ (GPU) | chạy lại (GPU của bạn) | 3.970 / **2.636** / 0.723 / **0.855** | 3.993 / **2.655** / 0.722 / **0.854** | 4.009 / **2.667** / 0.721 / **0.852** | 4.022 / **2.677** / 0.720 / **0.852** | +0.2% / -4.0% |
 | STAEformer (GPU) | chạy lại (GPU của bạn) | 3.980 / **2.659** / 0.723 / **0.855** | 4.001 / **2.675** / 0.721 / **0.853** | 4.016 / **2.680** / 0.720 / **0.852** | 4.029 / **2.689** / 0.719 / **0.851** | +0.4% / -3.6% |
 | LightGBM v2 (đặc trưng KG–TG) | chạy lại (CPU) | 4.007 / **2.663** / 0.721 / 0.853 | 4.027 / **2.679** / 0.719 / 0.851 | 4.042 / **2.692** / 0.718 / 0.850 | 4.053 / **2.702** / 0.718 / 0.849 | +1.0% / -3.1% |
-| Trộn theo tầm: STID-res + LightGBM (+ GRU-RTP, GRU) — mô hình cuối | chạy lại (CPU) | 3.954 / **2.651** / 0.725 / **0.856** | 3.980 / **2.674** / 0.723 / **0.855** | 3.997 / **2.688** / 0.722 / **0.853** | **4.008** / **2.698** / 0.721 / **0.853** | -0.2% / -3.3% |
+| Mô hình cuối: trộn theo tầm (có thành viên GPU) | chạy lại (CPU) | 3.924 / **2.617** / 0.727 / **0.859** | **3.944** / **2.634** / 0.725 / **0.857** | **3.956** / **2.642** / 0.724 / **0.856** | **3.966** / **2.649** / 0.724 / **0.856** | -1.2% / -5.0% |
 
 *Mỗi ô: RMSE / MAE / Accuracy / R², tính như bài báo (sai số gộp các bước 1…k; mọi mục tiêu kể cả số 0, như bài báo). Δ = thay đổi so với baseline (âm là tốt hơn).*
 
@@ -115,7 +115,7 @@ Chúng tôi cài đặt lại GRU, GCN và T-GCN (Zhao et al., 2019) bằng PyTo
 | Graph WaveNet cỡ đầy đủ (GPU) | GPU của bạn | 3 | **4.436** ± 0.013 | **3.133** ± 0.007 | **4.022** | **2.677** | **3.97** / **2.64** | **4.06** / **2.71** | -5.5% / -6.4% |
 | STAEformer (GPU) | GPU của bạn | 3 | **4.443** ± 0.016 | **3.139** ± 0.009 | **4.029** | **2.689** | **3.98** / **2.66** | **4.07** / **2.72** | -5.3% / -6.2% |
 | LightGBM v2 (đặc trưng KG–TG) | CPU | 3 | **4.494** ± 0.002 | **3.170** ± 0.001 | **4.053** | **2.702** | **4.01** / **2.66** | **4.09** / **2.73** | -4.3% / -5.2% |
-| Trộn theo tầm: STID-res + LightGBM (+ GRU-RTP, GRU) — mô hình cuối | CPU | gộp 3 seed | **4.402** | **3.106** | **4.008** | **2.698** | **3.95** / **2.65** | **4.04** / **2.73** | -6.2% / -7.2% |
+| Mô hình cuối: trộn theo tầm (có thành viên GPU) | CPU | gộp 3 seed | **4.364** | **3.075** | **3.966** | **2.649** | **3.92** / **2.62** | **4.00** / **2.67** | -7.0% / -8.1% |
 
 *"15 phút", "60 phút" = RMSE / MAE tại đúng bước đó, trên mọi mục tiêu (lần chạy GPU không xuất sai số từng bước trên mục tiêu ≠ 0). Δ so với T-GCN gốc, trên mục tiêu ≠ 0.*
 
@@ -123,11 +123,11 @@ Chúng tôi cài đặt lại GRU, GCN và T-GCN (Zhao et al., 2019) bằng PyTo
 
 **Đọc nhanh bốn bảng:**
 
-- **Los-loop, so với con số của bài báo:** năm mô hình tốt hơn T-GCN của bài báo ở **cả 16/16 ô** (4 tầm × 4 chỉ số): mô hình cuối (trộn theo tầm), LightGBM, và cả ba bản Graph WaveNet + residual (CPU, GPU, GPU cỡ đầy đủ); ensemble GRU-RT đạt 15/16 (Accuracy "15 phút" bằng nhau, 0.913). Mô hình cuối giảm **14.8% RMSE và 24.1% MAE** ở "60 phút" (6.190 / 3.494 so với 7.268 / 4.602). Ngược lại, T-GCN gốc tái lập dưới giao thức nghiêm ngặt **không đạt** con số RMSE của bài báo (5.552 so với 5.126 ở "15 phút"; mục 9.2 cho thấy phần lớn chênh lệch đến từ giao thức), chỉ tốt hơn về MAE ở 45–60 phút.
+- **Los-loop, so với con số của bài báo:** năm mô hình tốt hơn T-GCN của bài báo ở **cả 16/16 ô** (4 tầm × 4 chỉ số): mô hình cuối (trộn theo tầm), LightGBM, và cả ba bản Graph WaveNet + residual (CPU, GPU, GPU cỡ đầy đủ); ensemble GRU-RT đạt 15/16 (Accuracy "15 phút" bằng nhau, 0.913). Mô hình cuối giảm RMSE **−15.1%** và MAE **−24.8%** ở "60 phút" (6.174 / 3.459 so với 7.268 / 4.602). Ngược lại, T-GCN gốc tái lập dưới giao thức nghiêm ngặt **không đạt** con số RMSE của bài báo (5.552 so với 5.126 ở "15 phút"; mục 9.2 cho thấy phần lớn chênh lệch đến từ giao thức), chỉ tốt hơn về MAE ở 45–60 phút.
 - **Hai dòng tự nó là phản biện:** chính GRU *trong bài báo* và persistence (giữ giá trị cuối, không học gì) đều có **MAE tốt hơn T-GCN của bài báo ở cả 4 tầm** — kết luận "T-GCN tốt nhất trên mọi chỉ số" không đứng vững ngay trên Bảng 1 (mục 4, P4–P5).
-- **Los-loop, giao thức nghiêm ngặt:** mọi cải tiến đều tốt hơn T-GCN gốc ở cả 10/10 ô, trừ STID (9/10), STAEformer cỡ đầy đủ chạy GPU (7/10 — thua ở 5 phút và RMSE 15 phút) và DCRNN-lite (5/10, RMSE TB kém hơn 0.6%). Mô hình cuối: **−17.6% RMSE, −20.1% MAE**; mạng nơ-ron tốt nhất là Graph WaveNet + residual (−12.3% / −15.9% trên CPU; −12.7% / −14.4% trên GPU).
-- **SZ-taxi, so với con số của bài báo:** khó vượt hơn nhiều vì chuỗi gần như "mức trung bình + nhiễu". Không mô hình nào có RMSE "15 phút" thấp hơn 3.916 của bài báo; chỉ mô hình cuối tốt hơn ở RMSE "60 phút" (4.008 so với 4.014, −0.2%). Nhưng Graph WaveNet / STAEformer chạy GPU và mô hình cuối tốt hơn ở **MAE và R² của cả 4 tầm** (8–9/16 ô; Graph WaveNet: −3.9% MAE). Accuracy (= 1 − ‖Y − Ŷ‖/‖Y‖) và R² (= 1 − SSE/SST) đều phụ thuộc *tập test* qua ‖Y‖ và phương sai của Y, mà tập test của bài báo (80/20) khác của chúng tôi; vì vậy trên SZ-taxi hai chỉ số này còn cho kết luận ngược nhau (R² tốt hơn, Accuracy kém hơn) — chúng chỉ so chặt chẽ được trên cùng tập test như ở bảng dưới.
-- **SZ-taxi, giao thức nghiêm ngặt:** mọi mô hình học sâu và LightGBM tốt hơn T-GCN gốc ở 8/8 ô; **Graph WaveNet (GPU) là mô hình đơn tốt nhất (RMSE ≠0 4.428, −5.7%)**, nhỉnh hơn STID (4.445) nhưng chênh lệch (0.017) chưa tới 2 lần độ lệch chuẩn giữa các seed nên chưa đủ để kết luận (mục 11.8); mô hình cuối −6.2% RMSE, −7.2% MAE.
+- **Los-loop, giao thức nghiêm ngặt:** mọi cải tiến đều tốt hơn T-GCN gốc ở cả 10/10 ô, trừ STID (9/10), STAEformer cỡ đầy đủ chạy GPU (7/10 — thua ở 5 phút và RMSE 15 phút) và DCRNN-lite (5/10, RMSE TB kém hơn 0.6%). Mô hình cuối: **−17.9% RMSE, −20.8% MAE**; mạng nơ-ron tốt nhất là Graph WaveNet + residual (−12.3% / −15.9% trên CPU; −12.7% / −14.4% trên GPU).
+- **SZ-taxi, so với con số của bài báo:** khó vượt hơn nhiều vì chuỗi gần như "mức trung bình + nhiễu". Không mô hình nào có RMSE "15 phút" thấp hơn 3.916 của bài báo. Mô hình cuối tốt hơn ở 11/16 ô: RMSE từ "30 phút" trở đi ("60 phút" 3.966 so với 4.014), cùng **MAE và R² ở cả 4 tầm**. Graph WaveNet / STAEformer chạy GPU tốt hơn ở MAE và R² (8/16 ô). Accuracy (= 1 − ‖Y − Ŷ‖/‖Y‖) và R² (= 1 − SSE/SST) đều phụ thuộc *tập test* qua ‖Y‖ và phương sai của Y, mà tập test của bài báo (80/20) khác của chúng tôi; vì vậy trên SZ-taxi hai chỉ số này còn cho kết luận ngược nhau (R² tốt hơn, Accuracy kém hơn) — chúng chỉ so chặt chẽ được trên cùng tập test như ở bảng dưới.
+- **SZ-taxi, giao thức nghiêm ngặt:** mọi mô hình học sâu và LightGBM tốt hơn T-GCN gốc ở 8/8 ô; **Graph WaveNet (GPU) là mô hình đơn tốt nhất về số (RMSE ≠0 4.428, −5.7%)**, nhưng không khác STID (4.445) có ý nghĩa (p = 0.413, mục 11.8). Mô hình cuối: −7.0% RMSE, −8.1% MAE.
 
 
 ## 1. Ý tưởng
@@ -269,30 +269,37 @@ Mỗi run của chúng tôi ghi lại RMSE test ở *mọi* epoch (chỉ ghi, kh
 | Mô hình | run | RMSE test – chọn theo val | RMSE test – chọn theo test | độ lạc quan TB | tối đa | epoch (val / test) |
 |---|---|---|---|---|---|---|
 | T-GCN + thời gian | 1 | 7.229 | 7.229 | 0.00% | 0.00% | 25 / 25 |
+| Graph WaveNet + res (GPU) | 3 | 6.565 | 6.550 | 0.23% | 0.68% | 9 / 11 |
 | GCN | 3 | 8.606 | 8.579 | 0.32% | 0.37% | 105 / 73 |
 | GRU | 3 | 7.495 | 7.466 | 0.38% | 0.41% | 94 / 74 |
 | T-GCN | 3 | 7.516 | 7.476 | 0.54% | 0.77% | 80 / 57 |
 | T-GCN (self-loop = 1) | 1 | 7.932 | 7.889 | 0.54% | 0.54% | 85 / 59 |
-| gwnet_res | 3 | 6.589 | 6.550 | 0.59% | 1.53% | 14 / 12 |
-| tgcn_rtsp | 3 | 6.685 | 6.643 | 0.63% | 1.01% | 8 / 9 |
+| Graph WaveNet + res | 3 | 6.589 | 6.550 | 0.59% | 1.53% | 14 / 12 |
+| T-GCN-RTSP (+ hồ sơ giờ) | 3 | 6.685 | 6.643 | 0.63% | 1.01% | 8 / 9 |
 | GRU-RT (GRU + residual + thời gian) | 3 | 6.981 | 6.936 | 0.64% | 1.72% | 30 / 20 |
 | T-GCN + residual | 1 | 7.475 | 7.422 | 0.71% | 0.71% | 65 / 35 |
 | T-GCN-RT (residual + thời gian) | 3 | 7.375 | 7.319 | 0.76% | 1.22% | 31 / 36 |
+| STAEformer (GPU) | 3 | 7.628 | 7.566 | 0.77% | 2.32% | 11 / 16 |
 | T-GCN-RT bỏ đồ thị (Â = I) | 1 | 7.090 | 7.028 | 0.86% | 0.86% | 23 / 9 |
+| STAEformer đầy đủ (GPU) | 3 | 7.220 | 7.151 | 0.93% | 2.13% | 9 / 11 |
+| Graph WaveNet (GPU) | 3 | 6.693 | 6.629 | 0.94% | 2.26% | 11 / 10 |
 | T-GCN tách self/láng giềng | 3 | 7.295 | 7.188 | 1.46% | 2.44% | 47 / 28 |
 | T-GCN-RT, loss đơn vị gốc | 1 | 7.398 | 7.280 | 1.60% | 1.60% | 18 / 38 |
+| Graph WaveNet đầy đủ + res (GPU) | 3 | 6.685 | 6.567 | 1.75% | 2.34% | 15 / 11 |
 | T-GCN+ (RT + đồ thị thích nghi) | 1 | 7.369 | 7.226 | 1.93% | 1.93% | 44 / 38 |
 | T-GCN-RT + Huber | 1 | 7.390 | 7.240 | 2.03% | 2.03% | 41 / 29 |
-| gru_rtp | 3 | 6.829 | 6.683 | 2.13% | 2.65% | 9 / 16 |
+| Graph WaveNet đầy đủ (GPU) | 3 | 6.752 | 6.607 | 2.12% | 4.46% | 12 / 9 |
+| GRU-RTP (+ hồ sơ giờ) | 3 | 6.829 | 6.683 | 2.13% | 2.65% | 9 / 16 |
 | GRU-RT, loss đơn vị gốc | 3 | 7.143 | 6.983 | 2.18% | 5.56% | 34 / 24 |
-| stid_res | 3 | 7.477 | 7.285 | 2.54% | 5.32% | 8 / 4 |
-| gwnet | 1 | 6.860 | 6.678 | 2.66% | 2.66% | 10 / 12 |
-| stid | 3 | 7.427 | 7.208 | 2.92% | 5.13% | 7 / 4 |
+| STID + res | 3 | 7.477 | 7.285 | 2.54% | 5.32% | 8 / 4 |
+| Graph WaveNet | 1 | 6.860 | 6.678 | 2.66% | 2.66% | 10 / 12 |
+| STID | 3 | 7.427 | 7.208 | 2.92% | 5.13% | 7 / 4 |
+| STAEformer đầy đủ + res (GPU) | 3 | 7.418 | 7.175 | 3.09% | 7.53% | 9 / 14 |
 | T-GCN-RT tách self/láng giềng (T-GCN-RTS) | 3 | 7.219 | 6.974 | 3.39% | 3.91% | 22 / 9 |
-| dcrnn_res | 1 | 7.560 | 7.037 | 6.92% | 6.92% | 25 / 5 |
-| dcrnn | 1 | 7.863 | 6.942 | 11.71% | 11.71% | 27 / 6 |
+| DCRNN-lite + res | 1 | 7.560 | 7.037 | 6.92% | 6.92% | 25 / 5 |
+| DCRNN-lite | 1 | 7.863 | 6.942 | 11.71% | 11.71% | 27 / 6 |
 
-Chọn theo test làm sai số đẹp hơn trung bình 1.60% (tối đa 11.71%) trên toàn bộ các run. Độ lạc quan **tăng theo mức dễ quá khớp**: 0.3–0.5% với GCN/GRU/T-GCN (đường học mượt), nhưng 2–5.6% với các mô hình nhiều tham số hoặc dừng sớm (tách self + RT, loss đơn vị gốc, Huber, đồ thị thích nghi) — đường sai số test của chúng dao động mạnh nên "chọn đỉnh đẹp nhất" được lợi nhiều hơn. Con số nghe nhỏ, nhưng **cùng cỡ với toàn bộ lợi thế mà bài báo báo cáo cho T-GCN so với GRU** trên Los-loop (RMSE "15 phút" 5.13 so với 5.22, tức 1.8%). Mục 9.2 tái lập nguyên vẹn giao thức của tác giả để so sánh trực tiếp.
+Chọn theo test làm sai số đẹp hơn trung bình 1.54% (tối đa 11.71%) trên toàn bộ các run. Độ lạc quan **tăng theo mức dễ quá khớp**: 0.3–0.5% với GCN/GRU/T-GCN (đường học mượt), nhưng 2–5.6% với các mô hình nhiều tham số hoặc dừng sớm (tách self + RT, loss đơn vị gốc, Huber, đồ thị thích nghi) — đường sai số test của chúng dao động mạnh nên "chọn đỉnh đẹp nhất" được lợi nhiều hơn. Con số nghe nhỏ, nhưng **cùng cỡ với toàn bộ lợi thế mà bài báo báo cáo cho T-GCN so với GRU** trên Los-loop (RMSE "15 phút" 5.13 so với 5.22, tức 1.8%). Mục 9.2 tái lập nguyên vẹn giao thức của tác giả để so sánh trực tiếp.
 
 
 ## 5. Kết quả thực nghiệm trên Los-loop
@@ -817,34 +824,35 @@ Trên CPU của chúng tôi, Graph WaveNet bản gọn chạy 1 seed không resi
 
 | Mô hình | nhóm | seed | tham số | RMSE val | RMSE test | MAE test | 15 phút | 60 phút | phút/run |
 |---|---|---|---|---|---|---|---|---|---|
-| Trộn theo tầm: LightGBM + Graph WaveNet-res + GRU-RT + T-GCN-RTSP | ensemble | 3 | — | — | **6.190** | **3.494** | **5.37** / **3.08** | **7.20** / **4.11** | — |
+| Trộn theo tầm (có thành viên GPU): LightGBM + Graph WaveNet đầy đủ-res (GPU) + Graph WaveNet-res + STAEformer đầy đủ (GPU) — mô hình cuối | ensemble | 3 | — | — | **6.174** | **3.459** | **5.36** / **3.03** | **7.20** / **4.10** | — |
+| Trộn theo tầm (cũ): Graph WaveNet-res + LightGBM + GRU-RT + T-GCN-RTSP | ensemble | 3 | — | — | **6.190** | **3.494** | **5.37** / **3.08** | **7.20** / **4.11** | — |
 | Ensemble LightGBM v2, 127 lá (chọn theo val) (3 seed) | ensemble | 3 | — | — | **6.438** | **3.578** | **5.63** / **3.17** | **7.46** / **4.21** | — |
 | Ensemble LightGBM + GRU-RTP (+ hồ sơ giờ) | ensemble | 3 | — | — | **6.452** | **3.726** | **5.65** / **3.30** | **7.49** / **4.41** | — |
 | LightGBM v2, 127 lá (chọn theo val) | khai phá dữ liệu | 3 | — | **5.339** | **6.467** ± <0.001 | **3.595** ± 0.005 | **5.66** / **3.19** | **7.48** / **4.22** | 5 |
 | LightGBM (đặc trưng KG-TG) | khai phá dữ liệu | 3 | — | **5.353** | **6.477** ± 0.020 | **3.618** ± 0.015 | **5.66** / **3.20** | **7.49** / **4.24** | 4 |
 | LightGBM v2 (+ bất thường láng giềng/toàn mạng) | khai phá dữ liệu | 1 | — | **5.348** | **6.481** | **3.613** | **5.67** / **3.20** | **7.54** / **4.27** | 6 |
-| Graph WaveNet + residual (GPU) | hiện đại (GPU) | 3 | 165,624 | — | **6.565** ± 0.052 | **3.741** ± 0.041 | **5.58** / **3.23** | **7.78** / **4.49** | — |
+| Graph WaveNet + residual (GPU) | hiện đại (GPU) | 3 | 165,624 | **5.466** | **6.565** ± 0.052 | **3.741** ± 0.041 | **5.58** / **3.23** | **7.78** / **4.49** | 2 |
 | Graph WaveNet + residual | hiện đại | 3 | 165,624 | **5.370** | **6.589** ± 0.117 | **3.674** ± 0.035 | **5.60** / **3.20** | **7.75** / **4.35** | 36 |
 | T-GCN-RTSP (+ hồ sơ giờ) | hồ sơ giờ | 3 | 27,996 | **5.664** | **6.685** ± 0.026 | **4.100** ± 0.091 | **5.81** / **3.54** | **7.82** / **4.96** | 20 |
-| Graph WaveNet cỡ đầy đủ + residual (GPU) | hiện đại (GPU) | 3 | 301,048 | — | **6.685** ± 0.129 | **3.736** ± 0.062 | **5.63** / **3.22** | **7.93** / **4.46** | — |
-| Graph WaveNet (GPU) | hiện đại (GPU) | 3 | 165,624 | — | **6.693** ± 0.061 | **3.904** ± 0.051 | **5.65** / **3.35** | **8.03** / **4.71** | — |
-| Graph WaveNet cỡ đầy đủ (GPU) | hiện đại (GPU) | 3 | 301,048 | — | **6.752** ± 0.165 | **3.894** ± 0.138 | **5.68** / **3.36** | **8.02** / **4.64** | — |
+| Graph WaveNet cỡ đầy đủ + residual (GPU) | hiện đại (GPU) | 3 | 301,048 | **5.369** | **6.685** ± 0.129 | **3.736** ± 0.062 | **5.63** / **3.22** | **7.93** / **4.46** | 3 |
+| Graph WaveNet (GPU) | hiện đại (GPU) | 3 | 165,624 | **5.458** | **6.693** ± 0.061 | **3.904** ± 0.051 | **5.65** / **3.35** | **8.03** / **4.71** | 2 |
+| Graph WaveNet cỡ đầy đủ (GPU) | hiện đại (GPU) | 3 | 301,048 | **5.427** | **6.752** ± 0.165 | **3.894** ± 0.138 | **5.68** / **3.36** | **8.02** / **4.64** | 3 |
 | Ensemble GRU-RTP (+ hồ sơ giờ) (3 seed) | ensemble | 3 | — | — | **6.809** | **4.034** | **5.97** / **3.55** | **7.93** / **4.81** | — |
 | GRU-RTP (+ hồ sơ giờ) | hồ sơ giờ | 3 | 14,748 | **5.652** | **6.829** ± 0.006 | **4.054** ± 0.054 | **5.99** / **3.57** | **7.95** / **4.83** | 18 |
 | Graph WaveNet | hiện đại | 1 | 165,624 | **5.592** | **6.860** | **4.164** | **5.85** / 3.68 | **8.06** / **4.87** | 42 |
 | Ensemble GRU-RT (3 seed) | ensemble | 3 | — | — | **6.911** | **4.012** | **5.80** / **3.38** | **8.29** / **4.97** | — |
 | GRU-RT | phần 1 | 3 | 14,412 | **5.906** | **6.981** ± 0.063 | **4.065** ± 0.063 | **5.84** / **3.43** | **8.39** / **5.04** | 13 |
 | T-GCN-RTS | phần 1 | 3 | 27,468 | **5.937** | **7.219** ± 0.054 | **4.156** ± 0.052 | **5.93** / **3.50** | **8.75** / **5.11** | 13 |
-| STAEformer cỡ đầy đủ (GPU) | hiện đại (GPU) | 3 | 1,258,932 | — | **7.220** ± 0.431 | **4.051** ± 0.173 | 6.20 / **3.55** | **8.45** / **4.74** | — |
+| STAEformer cỡ đầy đủ (GPU) | hiện đại (GPU) | 3 | 1,258,932 | **5.940** | **7.220** ± 0.431 | **4.051** ± 0.173 | 6.20 / **3.55** | **8.45** / **4.74** | 111 |
 | T-GCN tách self | phần 1 | 3 | 25,932 | **6.091** | **7.295** ± 0.060 | **4.124** ± 0.019 | **5.83** / **3.35** | **9.00** / **5.24** | 27 |
 | T-GCN-RT | phần 1 | 3 | 14,220 | **6.158** | **7.375** ± 0.043 | **4.325** ± 0.029 | **6.10** / **3.60** | **8.89** / **5.37** | 12 |
-| STAEformer cỡ đầy đủ + residual (GPU) | hiện đại (GPU) | 3 | 1,258,932 | — | **7.418** ± 0.654 | **4.190** ± 0.297 | **6.10** / **3.53** | **8.89** / **5.12** | — |
+| STAEformer cỡ đầy đủ + residual (GPU) | hiện đại (GPU) | 3 | 1,258,932 | **6.113** | **7.418** ± 0.654 | **4.190** ± 0.297 | **6.10** / **3.53** | **8.89** / **5.12** | 82 |
 | STID | hiện đại | 3 | 117,100 | **5.852** | **7.427** ± 0.205 | **4.156** ± 0.126 | **6.15** / **3.51** | **8.81** / **5.01** | 3 |
 | STID + residual | hiện đại | 3 | 117,100 | **5.797** | **7.477** ± 0.220 | **4.169** ± 0.090 | 6.32 / **3.56** | **8.79** / **5.08** | 4 |
 | GRU | paper | 3 | 13,644 | **6.194** | **7.495** ± 0.006 | **4.175** ± 0.023 | **6.00** / **3.36** | 9.32 / **5.38** | 30 |
 | T-GCN gốc — *baseline* | paper | 3 | 13,452 | 6.284 | 7.516 ± 0.031 | 4.371 ± 0.037 | 6.16 / 3.67 | 9.13 / 5.39 | 24 |
 | DCRNN-lite + residual | hiện đại | 1 | 67,212 | **5.982** | 7.560 | 4.387 | **6.12** / **3.63** | 9.19 / 5.44 | 50 |
-| STAEformer (GPU) | hiện đại (GPU) | 3 | 283,484 | — | 7.628 ± 0.533 | **4.261** ± 0.365 | 6.44 / 3.73 | **8.95** / **4.91** | — |
+| STAEformer (GPU) | hiện đại (GPU) | 3 | 283,484 | 6.337 | 7.628 ± 0.533 | **4.261** ± 0.365 | 6.44 / 3.73 | **8.95** / **4.91** | 6 |
 | DCRNN-lite | hiện đại | 1 | 67,212 | **5.864** | 7.863 | 4.562 | 6.19 / 3.81 | 9.64 / 5.58 | 51 |
 | Hồi quy tuyến tính | baseline | 1 | — | — | 7.944 | 4.514 | 6.30 / **3.61** | 9.90 / 5.84 | — |
 | Persistence | baseline | 1 | — | — | 8.418 | 4.408 | 6.45 / **3.56** | 10.85 / 5.77 | — |
@@ -871,14 +879,22 @@ Kiểm định cặp so với mô hình tốt nhất của phần trước (ense
 | STID (TB 3 seed) | ensemble GRU-RT | +0.323 | [+0.093; +0.560] | 0.0163 | B tốt hơn |
 | STID + residual (TB 3 seed) | ensemble GRU-RT | +0.385 | [+0.075; +0.730] | 0.0367 | B tốt hơn |
 | T-GCN-RTSP (+ hồ sơ giờ) (TB 3 seed) | ensemble GRU-RT | -0.307 | [-0.643; -0.011] | 0.0793 | không khác biệt |
-| Ensemble LightGBM v2, 127 lá (chọn theo val) (3 seed) | ensemble GRU-RT | -0.473 | [-0.920; -0.111] | 0.0337 | A tốt hơn |
-| Ensemble LightGBM + GRU-RTP (+ hồ sơ giờ) | ensemble GRU-RT | -0.458 | [-0.848; -0.129] | 0.0255 | A tốt hơn |
-| Trộn theo tầm (fit trên val) | ensemble GRU-RT | -0.720 | [-1.073; -0.441] | 0.0002 | A tốt hơn |
-| GRU-RTP (3 seed) | GRU-RT (3 seed) | -0.101 | [-0.446; +0.204] | 0.5646 | không khác biệt |
+| Graph WaveNet (GPU) (TB 3 seed) | ensemble GRU-RT | -0.384 | [-0.663; -0.172] | 0.0057 | A tốt hơn |
+| Graph WaveNet cỡ đầy đủ (GPU) (TB 3 seed) | ensemble GRU-RT | -0.332 | [-0.621; -0.108] | 0.0185 | A tốt hơn |
+| Graph WaveNet cỡ đầy đủ + residual (GPU) (TB 3 seed) | ensemble GRU-RT | -0.421 | [-0.695; -0.201] | 0.0033 | A tốt hơn |
+| Graph WaveNet + residual (GPU) (TB 3 seed) | ensemble GRU-RT | -0.445 | [-0.712; -0.222] | 0.0019 | A tốt hơn |
+| STAEformer (GPU) (TB 3 seed) | ensemble GRU-RT | +0.114 | [-0.043; +0.316] | 0.2270 | không khác biệt |
+| STAEformer cỡ đầy đủ (GPU) (TB 3 seed) | ensemble GRU-RT | -0.249 | [-0.517; +0.003] | 0.0817 | không khác biệt |
+| STAEformer cỡ đầy đủ + residual (GPU) (TB 3 seed) | ensemble GRU-RT | -0.265 | [-0.607; +0.043] | 0.1310 | không khác biệt |
+| Ensemble LightGBM v2, 127 lá (chọn theo val) (3 seed) | ensemble GRU-RT | -0.473 | [-0.904; -0.094] | 0.0337 | A tốt hơn |
+| Ensemble LightGBM + GRU-RTP (+ hồ sơ giờ) | ensemble GRU-RT | -0.458 | [-0.858; -0.121] | 0.0255 | A tốt hơn |
+| Trộn theo tầm cũ (fit trên val) | ensemble GRU-RT | -0.720 | [-1.066; -0.431] | 0.0002 | A tốt hơn |
+| Trộn theo tầm có thành viên GPU (fit trên val) | ensemble GRU-RT | -0.737 | [-1.095; -0.456] | 0.0001 | A tốt hơn |
+| GRU-RTP (3 seed) | GRU-RT (3 seed) | -0.101 | [-0.458; +0.219] | 0.5646 | không khác biệt |
 
 Năm kết luận:
 
-1. **Mô hình tốt nhất mới là trộn theo tầm LightGBM + Graph WaveNet-residual (+ GRU-RT): RMSE 6.19 / MAE 3.49** — giảm 10% RMSE so với ensemble GRU-RT (p = 0.0002), **18% RMSE và 20% MAE so với T-GCN gốc**, 17% / 16% so với GRU.
+1. **Trộn theo tầm LightGBM + Graph WaveNet-residual (+ GRU-RT), chỉ gồm thành viên CPU, đạt RMSE 6.19 / MAE 3.49.** Mức này giảm 10% RMSE so với ensemble GRU-RT (p = 0.0002), **18% RMSE và 20% MAE so với T-GCN gốc**, 17% / 16% so với GRU. Sau khi có các run GPU, bản trộn có thêm Graph WaveNet đầy đủ và STAEformer được chọn trên validation, đạt 6.174 / 3.459 (mục 11.9).
 2. **LightGBM với đặc trưng thiết kế tay là mô hình đơn tốt nhất (6.47 / 3.60)**, cực kỳ ổn định giữa các seed (± 0.001), hơn ensemble GRU-RT có ý nghĩa (p = 0.03).
 3. **Kiến trúc hiện đại: kết quả phân hóa.** **Graph WaveNet + residual (6.59 ± 0.12 / 3.67)** là mô hình đơn tốt thứ hai và là mạng nơ-ron tốt nhất (p = 0.003 so với ensemble GRU-RT) — nhưng *không có residual* thì chỉ 6.86 (không khác biệt có ý nghĩa). STID (7.43 ± 0.21) và DCRNN-lite (7.56–7.86) kém hơn ensemble GRU-RT có ý nghĩa.
 4. **Đưa hồ sơ theo giờ vào mạng nơ-ron giúp ở tầm xa** (GRU-RTP 60 phút: 7.95 so với 8.39 của GRU-RT; T-GCN-RTSP 6.69) nhưng làm tệ đi ở 5 phút và **chưa có ý nghĩa thống kê** so với GRU-RT (p = 0.56 và 0.08).
@@ -932,8 +948,9 @@ Tỉ trọng gain theo nhóm thông tin (trung bình 3 seed):
 | T-GCN gốc (dự báo TB 3 seed) — *baseline* | 3.650 | 5.213 | 3.144 | 8.749 | 14.112 |
 | GRU-RT (dự báo TB 3 seed) | **3.383** | **4.504** | **3.021** | **7.551** | 14.511 |
 | GRU-RTP (dự báo TB 3 seed) | **3.551** | **4.751** | 3.163 | **8.222** | **13.148** |
+| Graph WaveNet + res (dự báo TB 3 seed) | **3.155** | **4.177** | **2.825** | **7.128** | **13.482** |
 | LightGBM (dự báo TB 3 seed) | **3.168** | **4.153** | **2.850** | **6.811** | **13.175** |
-| Trộn theo tầm | **3.078** | **4.040** | **2.768** | **6.794** | **13.288** |
+| Mô hình cuối (trộn theo tầm) | **3.033** | **3.989** | **2.723** | **6.726** | **13.280** |
 
 **MAE – dự báo trước 60 phút**
 
@@ -943,8 +960,9 @@ Tỉ trọng gain theo nhóm thông tin (trung bình 3 seed):
 | T-GCN gốc (dự báo TB 3 seed) — *baseline* | 5.377 | 8.590 | 4.339 | 16.202 | 16.512 |
 | GRU-RT (dự báo TB 3 seed) | **4.972** | **8.018** | **3.987** | **13.259** | **14.896** |
 | GRU-RTP (dự báo TB 3 seed) | **4.812** | **7.237** | **4.029** | **13.168** | **12.959** |
+| Graph WaveNet + res (dự báo TB 3 seed) | **4.259** | **6.167** | **3.643** | **11.711** | **12.820** |
 | LightGBM (dự báo TB 3 seed) | **4.209** | **5.994** | **3.632** | **10.420** | **12.832** |
-| Trộn theo tầm | **4.107** | **5.876** | **3.536** | **10.681** | **12.581** |
+| Mô hình cuối (trộn theo tầm) | **4.103** | **5.885** | **3.526** | **10.913** | **12.451** |
 
 *Số in đậm = tốt hơn T-GCN gốc (dòng baseline) ở cùng cột, so ở đúng số chữ số hiển thị; sai số thấp hơn là tốt hơn.*
 
@@ -976,16 +994,17 @@ Cùng các hướng trên SZ-taxi (22 ngày train, mục tiêu ≠ 0; Graph Wave
 
 | Mô hình | nhóm | seed | tham số | RMSE val | RMSE test | MAE test | 15 phút | 60 phút | phút/run |
 |---|---|---|---|---|---|---|---|---|---|
-| Trộn theo tầm: LightGBM + STID-res + GRU-RTP + GRU | ensemble | 3 | — | — | **4.402** | **3.106** | **4.35** / **3.06** | **4.44** / **3.14** | — |
-| Graph WaveNet (GPU) | hiện đại (GPU) | 3 | 162,548 | — | **4.428** ± 0.011 | **3.131** ± 0.008 | — | — | — |
-| Graph WaveNet cỡ đầy đủ (GPU) | hiện đại (GPU) | 3 | 295,924 | — | **4.436** ± 0.013 | **3.133** ± 0.007 | — | — | — |
-| STAEformer (GPU) | hiện đại (GPU) | 3 | 253,140 | — | **4.443** ± 0.016 | **3.139** ± 0.009 | — | — | — |
+| Trộn theo tầm (có thành viên GPU): STAEformer (GPU) + STID-res + Graph WaveNet (GPU) + LightGBM — mô hình cuối | ensemble | 3 | — | — | **4.364** | **3.075** | **4.32** / **3.04** | **4.40** / **3.10** | — |
+| Trộn theo tầm (cũ): STID-res + LightGBM + GRU-RTP + GRU | ensemble | 3 | — | — | **4.402** | **3.106** | **4.35** / **3.06** | **4.44** / **3.14** | — |
+| Graph WaveNet (GPU) | hiện đại (GPU) | 3 | 162,548 | **3.802** | **4.428** ± 0.011 | **3.131** ± 0.008 | **4.38** / **3.09** | **4.47** / **3.16** | 9 |
+| Graph WaveNet cỡ đầy đủ (GPU) | hiện đại (GPU) | 3 | 295,924 | **3.801** | **4.436** ± 0.013 | **3.133** ± 0.007 | **4.38** / **3.09** | **4.48** / **3.17** | 5 |
+| STAEformer (GPU) | hiện đại (GPU) | 3 | 253,140 | **3.795** | **4.443** ± 0.016 | **3.139** ± 0.009 | **4.39** / **3.10** | **4.49** / **3.17** | 215 |
 | STID | hiện đại | 3 | 108,292 | **3.829** | **4.445** ± 0.009 | **3.140** ± 0.005 | **4.39** / **3.09** | **4.49** / **3.18** | 4 |
-| STAEformer cỡ đầy đủ (GPU) | hiện đại (GPU) | 3 | 1,190,764 | — | **4.445** ± 0.012 | **3.141** ± 0.005 | — | — | — |
+| STAEformer cỡ đầy đủ (GPU) | hiện đại (GPU) | 3 | 1,190,764 | **3.797** | **4.445** ± 0.012 | **3.141** ± 0.005 | **4.40** / **3.10** | **4.49** / **3.18** | 276 |
 | STID + residual | hiện đại | 3 | 108,292 | **3.829** | **4.449** ± 0.007 | **3.143** ± 0.009 | **4.38** / **3.09** | **4.50** / **3.18** | 4 |
-| STAEformer cỡ đầy đủ + residual (GPU) | hiện đại (GPU) | 3 | 1,190,764 | — | **4.460** ± 0.011 | **3.152** ± 0.007 | — | — | — |
-| Graph WaveNet cỡ đầy đủ + residual (GPU) | hiện đại (GPU) | 3 | 295,924 | — | **4.460** ± 0.003 | **3.143** ± 0.002 | — | — | — |
-| Graph WaveNet + residual (GPU) | hiện đại (GPU) | 3 | 162,548 | — | **4.464** ± 0.015 | **3.146** ± 0.011 | — | — | — |
+| STAEformer cỡ đầy đủ + residual (GPU) | hiện đại (GPU) | 3 | 1,190,764 | **3.817** | **4.460** ± 0.011 | **3.152** ± 0.007 | **4.40** / **3.11** | **4.50** / **3.19** | 49 |
+| Graph WaveNet cỡ đầy đủ + residual (GPU) | hiện đại (GPU) | 3 | 295,924 | **3.813** | **4.460** ± 0.003 | **3.143** ± 0.002 | **4.40** / **3.10** | **4.51** / **3.18** | 5 |
+| Graph WaveNet + residual (GPU) | hiện đại (GPU) | 3 | 162,548 | **3.808** | **4.464** ± 0.015 | **3.146** ± 0.011 | **4.40** / **3.10** | **4.51** / **3.19** | 11 |
 | Ensemble LightGBM v2, 127 lá (chọn theo val) (3 seed) | ensemble | 3 | — | — | **4.484** | **3.163** | **4.44** / **3.12** | **4.51** / **3.19** | — |
 | Ensemble LightGBM + GRU-RTP (+ hồ sơ giờ) | ensemble | 3 | — | — | **4.486** | **3.174** | **4.44** / **3.13** | **4.52** / **3.21** | — |
 | LightGBM v2, 127 lá (chọn theo val) | khai phá dữ liệu | 3 | — | **3.853** | **4.494** ± 0.002 | **3.170** ± 0.001 | **4.45** / **3.13** | **4.53** / **3.20** | 3 |
@@ -1072,12 +1091,72 @@ Phân tích:
 
 1. **Los-loop: cỡ đầy đủ không giúp, STAEformer quá khớp.** Graph WaveNet cỡ đầy đủ (301 nghìn tham số) kém cỡ gọn cả khi không residual (6.752 so với 6.693) lẫn có residual (6.685 so với 6.565). STAEformer là kiến trúc kém nhất và kém ổn định nhất: cỡ gọn 7.628 ± 0.533 — **là cấu hình GPU duy nhất có RMSE kém T-GCN gốc (+1.5%)** — cỡ đầy đủ 7.220 ± 0.431; epoch tốt nhất chỉ 2–15, và seed tốt nhất (6.79–7.03) cách seed tệ nhất (7.65–8.10) 0.9–1.3 mph. Với ~1 400 cửa sổ train, attention theo thời gian và theo nút có quá nhiều bậc tự do (mục 11.3).
 2. **Residual giúp ở Los-loop, hại ở SZ-taxi** — cùng kiến trúc, cùng máy: Graph WaveNet 6.693 → 6.565 trên Los-loop nhưng 4.428 → 4.464 trên SZ-taxi, đúng như kết luận về tính chất dữ liệu ở mục 10.
-3. **SZ-taxi: kích thước gần như không quan trọng** — cả 7 cấu hình nằm trong 0.04 RMSE (4.428–4.464, mục tiêu ≠ 0) và ngang STID (4.445): với thông tin đầu vào hiện có, bộ dữ liệu nhiễu này có "trần" khoảng 4.40–4.45. Graph WaveNet cỡ gọn là mô hình đơn tốt nhất về số (4.428, −5.7% so với T-GCN gốc), nhưng chỉ hơn STID 0.017 (< 2 độ lệch chuẩn giữa các seed) nên chưa thể kết luận khi chưa có kiểm định cặp.
-4. **Hạn chế:** chỉ có bảng sai số, chưa có tệp dự báo, nên chưa làm được kiểm định Diebold–Mariano, phân tích giờ cao điểm, conformal hay trộn theo tầm với các mô hình GPU. Nếu chép các thư mục `results/<dataset>/modern_gpu/<cấu hình>/seed_*/` (cần `metrics.json`, `history.csv`, `config.json`, `test_predictions.npz` và `best.pt` hoặc `val_predictions.npz`) vào repo (`git add -f`, vì `results/` bị bỏ qua), `analysis/modern_models.py` tự đưa chúng vào bảng và kiểm định (dưới tên `gpu_<cấu hình>`), còn `analysis/blend.py --members lgbm_best gpu_gwnet_res ...` đưa chúng vào bản trộn.
+3. **SZ-taxi: kích thước gần như không quan trọng** — cả 7 cấu hình nằm trong 0.04 RMSE (4.428–4.464, mục tiêu ≠ 0) và ngang STID (4.445). Với thông tin đầu vào hiện có, bộ dữ liệu nhiễu này có "trần" khoảng 4.40–4.45. Graph WaveNet cỡ gọn là mô hình đơn tốt nhất về số (4.428, −5.7% so với T-GCN gốc), nhưng kiểm định cặp cho thấy nó không khác STID (p = 0.413).
+4. **Tệp dự báo của 42 run GPU (đã đẩy lên) qua kiểm tra toàn vẹn** (`analysis/verify_gpu_runs.py`). Các run dùng cùng giao thức và cùng cửa sổ test với mọi mô hình khác; chỉ số tính lại khớp `metrics.json`; checkpoint chạy lại trên CPU cho đúng dự báo đã lưu:
+
+| Bộ dữ liệu | Run | Giao thức giống mọi mô hình khác | Cùng cửa sổ test | Chỉ số tính lại − metrics.json | metrics.json − bảng đã gửi | Dừng sớm đúng quy tắc | Checkpoint chạy lại trên CPU − dự báo đã lưu |
+|---|---|---|---|---|---|---|---|
+| Los-loop | 21 | 21/21 | 21/21 | 0 | ≤ 9e-16 | 21/21 | ≤ 1e-04 mph |
+| SZ-taxi | 21 | 21/21 | 21/21 | 0 | 0 | 21/21 | ≤ 4e-05 mph |
+
+Kiểm định cặp cho các câu hỏi về phần cứng, kích thước và residual:
+
+| Câu hỏi | A | B | RMSE A / B | ΔRMSE (A−B) | KTC 95% | DM | Kết luận |
+|---|---|---|---|---|---|---|---|
+| Cùng mô hình, khác máy (GPU so với CPU) | Graph WaveNet + res (GPU) | Graph WaveNet + res (CPU) | 6.466 / 6.462 | +0.003 | [−0.099; +0.091] | 0.948 | không khác biệt |
+| Residual trên Graph WaveNet (GPU) | Graph WaveNet + res (GPU) | Graph WaveNet (GPU) | 6.466 / 6.527 | −0.061 | [−0.142; +0.023] | 0.166 | không khác biệt |
+| Cỡ đầy đủ so với cỡ gọn (Graph WaveNet + res) | Graph WaveNet đầy đủ + res (GPU) | Graph WaveNet + res (GPU) | 6.490 / 6.466 | +0.024 | [−0.068; +0.122] | 0.622 | không khác biệt |
+| Cỡ đầy đủ so với cỡ gọn (STAEformer) | STAEformer đầy đủ (GPU) | STAEformer (GPU) | 6.662 / 7.025 | **−0.363** | [−0.558; −0.187] | < 0.001 | A tốt hơn |
+| STAEformer cỡ đầy đủ so với baseline gốc | STAEformer đầy đủ (GPU) | T-GCN gốc | 6.662 / 7.484 | **−0.822** | [−1.231; −0.475] | < 0.001 | A tốt hơn |
+| Graph WaveNet + res (GPU) so với baseline gốc | Graph WaveNet + res (GPU) | T-GCN gốc | 6.466 / 7.484 | **−1.018** | [−1.452; −0.656] | < 0.001 | A tốt hơn |
+| Graph WaveNet + res (GPU) so với LightGBM | Graph WaveNet + res (GPU) | LightGBM | 6.466 / 6.438 | +0.028 | [−0.177; +0.288] | 0.823 | không khác biệt |
+| Trộn mới (có thành viên GPU) so với trộn cũ | Trộn mới | Trộn cũ | 6.174 / 6.190 | −0.016 | [−0.037; +0.003] | 0.096 | không khác biệt |
+| Mô hình cuối so với baseline gốc | Mô hình cuối | T-GCN gốc | 6.174 / 7.484 | **−1.310** | [−1.817; −0.911] | < 0.001 | A tốt hơn |
+
+*Dự báo của mỗi mô hình = trung bình 3 seed; RMSE trên mọi mục tiêu; KTC: bootstrap khối 1 giờ; in đậm: A tốt hơn B có ý nghĩa (p < 0.05).*
+
+| Câu hỏi | A | B | RMSE A / B | ΔRMSE (A−B) | KTC 95% | DM | Kết luận |
+|---|---|---|---|---|---|---|---|
+| Graph WaveNet (GPU) so với STID | Graph WaveNet (GPU) | STID | 4.421 / 4.426 | −0.006 | [−0.019; +0.008] | 0.413 | không khác biệt |
+| STAEformer (GPU) so với STID | STAEformer (GPU) | STID | 4.412 / 4.426 | **−0.015** | [−0.024; −0.005] | 0.003 | A tốt hơn |
+| Residual trên Graph WaveNet (GPU) | Graph WaveNet + res (GPU) | Graph WaveNet (GPU) | 4.451 / 4.421 | +0.030 | [+0.021; +0.040] | < 0.001 | B tốt hơn |
+| Cỡ đầy đủ so với cỡ gọn (Graph WaveNet) | Graph WaveNet đầy đủ (GPU) | Graph WaveNet (GPU) | 4.428 / 4.421 | +0.007 | [+0.001; +0.013] | 0.022 | B tốt hơn |
+| Graph WaveNet (GPU) so với LightGBM | Graph WaveNet (GPU) | LightGBM | 4.421 / 4.501 | **−0.080** | [−0.095; −0.064] | < 0.001 | A tốt hơn |
+| Graph WaveNet (GPU) so với baseline gốc | Graph WaveNet (GPU) | T-GCN gốc | 4.421 / 4.706 | **−0.285** | [−0.304; −0.267] | < 0.001 | A tốt hơn |
+| Trộn mới (có thành viên GPU) so với trộn cũ | Trộn mới | Trộn cũ | 4.382 / 4.420 | **−0.038** | [−0.044; −0.032] | < 0.001 | A tốt hơn |
+| Mô hình cuối so với baseline gốc | Mô hình cuối | T-GCN gốc | 4.382 / 4.706 | **−0.324** | [−0.345; −0.304] | < 0.001 | A tốt hơn |
+
+*Dự báo của mỗi mô hình = trung bình 3 seed; RMSE trên mục tiêu ≠ 0; KTC: bootstrap khối 1 giờ; in đậm: A tốt hơn B có ý nghĩa (p < 0.05).*
 
 ### 11.9 Mô hình cuối cùng mới và cách đọc lên để dự báo
 
-Theo validation, **LightGBM (v2, 127 lá) là mô hình đơn tốt nhất**, **Graph WaveNet + residual là mạng nơ-ron tốt nhất**, và **trộn theo tầm hai mô hình này (+ GRU-RT với trọng số nhỏ) là dự báo cuối cùng** cho Los-loop. Các tệp trong `models/`: `losloop_lgbm/` (LightGBM), `losloop_gwnet_res.pt` (Graph WaveNet, seed tốt nhất theo validation), `losloop_gru_res_time_seed*.pt` (GRU-RT); SZ-taxi: `sztaxi_lgbm/`, `sztaxi_stid.pt` (Graph WaveNet chạy GPU nhỉnh hơn STID nhưng chưa có checkpoint trong repo, nên bản trộn SZ-taxi vẫn là STID-res + LightGBM). Mô hình LightGBM là một thư mục:
+Theo validation, **LightGBM (v2, 127 lá) là mô hình đơn tốt nhất** và **Graph WaveNet + residual là mạng nơ-ron tốt nhất** trên Los-loop. **Dự báo cuối cùng là bản trộn theo tầm có thêm thành viên GPU**: bộ thành viên được chọn bằng RMSE validation kiểm định chéo hai nửa, không nhìn test.
+
+| Bộ dữ liệu | Bản trộn | Thành viên (trọng số TB các tầm) | RMSE val (fit) | RMSE val (CV 2 nửa) ↓ tiêu chí chọn | RMSE test | MAE test |
+|---|---|---|---|---|---|---|
+| Los-loop | cũ (chỉ CPU) | GWNet-res 0.52, LightGBM 0.41, GRU-RT 0.06, T-GCN-RTSP 0.01 | 5.0290 | 5.0696 | 6.190 | 3.494 |
+| Los-loop | có thành viên GPU — **được chọn** | LightGBM 0.38, GWNet đầy đủ-res (GPU) 0.25, GWNet-res 0.24, STAEformer đầy đủ (GPU) 0.13, GRU-RT 0.00, T-GCN-RTSP 0.00 | 4.9864 | **5.0403** | 6.174 | 3.459 |
+| SZ-taxi | cũ (chỉ CPU) | STID-res 0.79, LightGBM 0.16, GRU-RTP 0.03, GRU 0.03 | 4.1609 | 4.1617 | 4.402 | 3.106 |
+| SZ-taxi | có thành viên GPU — **được chọn** | STAEformer (GPU) 0.40, STID-res 0.35, GWNet (GPU) 0.24, LightGBM 0.01, GRU-RTP 0.00, GRU 0.00 | 4.1294 | **4.1303** | 4.364 | 3.075 |
+
+*SZ-taxi: mọi RMSE/MAE trên mục tiêu ≠ 0. Bản trộn được chọn chỉ bằng cột validation; cột test chỉ để báo cáo.*
+
+| Tầm | LightGBM | Graph WaveNet + res | GRU-RT | T-GCN-RTSP | Graph WaveNet đầy đủ + res (GPU) | STAEformer đầy đủ (GPU) |
+|---|---|---|---|---|---|---|
+| 5 phút | 0.45 | 0.45 | 0.05 | 0.0 | 0.0 | 0.05 |
+| 15 phút | 0.35 | 0.5 | 0.0 | 0.0 | 0.0 | 0.15 |
+| 30 phút | 0.35 | 0.25 | 0.0 | 0.0 | 0.25 | 0.15 |
+| 45 phút | 0.35 | 0.05 | 0.0 | 0.0 | 0.45 | 0.15 |
+| 60 phút | 0.45 | 0.0 | 0.0 | 0.0 | 0.5 | 0.05 |
+
+| Tầm | LightGBM | STID + res | GRU-RTP | GRU | Graph WaveNet (GPU) | STAEformer (GPU) |
+|---|---|---|---|---|---|---|
+| 15 phút | 0.0 | 0.35 | 0.0 | 0.0 | 0.25 | 0.4 |
+| 30 phút | 0.0 | 0.3 | 0.0 | 0.0 | 0.25 | 0.45 |
+| 45 phút | 0.0 | 0.4 | 0.0 | 0.0 | 0.25 | 0.35 |
+| 60 phút | 0.05 | 0.35 | 0.0 | 0.0 | 0.2 | 0.4 |
+
+So với bản cũ, bản mới tốt hơn −0.016 trên Los-loop (p = 0.096, chưa có ý nghĩa) và −0.038 trên SZ-taxi (p < 0.001). Các tệp trong `models/`: `losloop_lgbm/` (LightGBM), `losloop_gwnet_res.pt` (Graph WaveNet, seed tốt nhất theo validation), `losloop_gru_res_time_seed*.pt` (GRU-RT); SZ-taxi: `sztaxi_lgbm/`, `sztaxi_stid.pt`. Checkpoint của các run GPU nằm trong `results/<dataset>/modern_gpu/<cấu hình>/seed_*/best.pt` và được nạp bằng cùng lệnh `predict.py`. Mô hình LightGBM là một thư mục:
 
 | Tệp | Nội dung |
 |---|---|
@@ -1122,13 +1201,13 @@ Graph WaveNet được nạp đúng như GRU/T-GCN (`predict.py --checkpoint mod
 
 - Los-loop chỉ 7 ngày: tập test ~1.4 ngày; kết luận về giờ cao điểm dựa trên 3 đợt cao điểm. Cần lặp lại trên METR-LA đầy đủ (4 tháng, cùng 207 cảm biến) hoặc PEMS-BAY (bộ dữ liệu trong danh sách bài báo tham khảo).
 - Huấn luyện trên CPU: ≤ 120 epoch với lịch học cosine thay vì 3000 epoch như tác giả; tinh chỉnh và một số biến thể chỉ có 1 seed.
-- Các cấu hình lớn đã chạy trên GPU (mục 11.8) nhưng mới có bảng sai số, chưa có tệp dự báo, nên chưa kiểm định cặp, phân tích giờ cao điểm hay trộn được với chúng; trên SZ-taxi, ưu thế của Graph WaveNet (GPU) so với STID còn nằm trong độ biến thiên giữa các seed.
+- Các run GPU tái lập được về thống kê nhưng không tái lập từng bit (cùng seed, khác phần cứng). Trên SZ-taxi, Graph WaveNet (GPU) không khác STID có ý nghĩa (p = 0.413).
 - Không có dữ liệu sự kiện (tai nạn, thời tiết) — nguyên nhân của phần lớn sai số lớn trong giờ cao điểm.
 
 **Hướng phát triển (theo thứ tự lợi ích kỳ vọng / chi phí)**
 
 1. **Đưa vào sử dụng ngay:** trộn LightGBM + Graph WaveNet-residual theo tầm (mục 11), kèm bước kiểm tra/điền giá trị thiếu ở đầu vào và cắt dự báo về [0, v_max].
-2. **Chạy các kiến trúc hiện đại trên dữ liệu đủ lớn** (METR-LA, PEMS-BAY — `LOCAL_RUN.md`). Cỡ đầy đủ trên GPU đã được thử trên Los-loop/SZ-taxi (mục 11.8) và không cải thiện — giới hạn là dữ liệu, nên bước tiếp theo là dữ liệu 4–6 tháng, không phải mô hình lớn hơn. Đồng thời đẩy tệp dự báo của các run GPU để đưa Graph WaveNet (GPU) vào kiểm định và bản trộn của SZ-taxi.
+2. **Chạy các kiến trúc hiện đại trên dữ liệu đủ lớn** (METR-LA, PEMS-BAY — `LOCAL_RUN.md`). Cỡ đầy đủ trên GPU đã được thử trên Los-loop/SZ-taxi (mục 11.8) và không cải thiện — giới hạn là dữ liệu, nên bước tiếp theo là dữ liệu 4–6 tháng, không phải mô hình lớn hơn.
 3. **Đưa hồ sơ theo giờ vào mạng nơ-ron một cách có điều chuẩn**: hiện GRU-RTP/T-GCN-RTSP quá khớp sau 6–11 epoch; nên thử dropout/weight decay mạnh hơn, hoặc dừng sớm riêng cho từng tầm như LightGBM.
 4. **Dự báo phân vị / conformal theo giờ** để khoảng dự báo đạt độ phủ đúng cả trong giờ cao điểm.
 5. **Điền giá trị thiếu ở đầu vào** (SZ-taxi: số 0 = không có taxi) bằng trung bình láng giềng hoặc hồ sơ theo giờ, thay vì chỉ bỏ qua chúng trong loss (đã thử, không cải thiện).
@@ -1140,7 +1219,7 @@ Chúng tôi đã cài đặt lại và chạy GRU, GCN, T-GCN cùng 4 baseline c
 
 Cải tiến hiệu quả nhất trên Los-loop không nằm ở đồ thị mà ở **cách đặt bài toán**: học phần thay đổi so với giá trị cuối (residual) và cho mô hình biết giờ trong ngày; ensemble 3 seed của GRU-RT giảm RMSE 7.8% so với GRU và 8.0% so với T-GCN (có ý nghĩa thống kê), vượt mọi con số trong bài báo dù dùng giao thức chặt hơn. Nhưng cải tiến phụ thuộc dữ liệu: trên SZ-taxi (nhiễu, nhiều giá trị thiếu) residual không giúp, và mọi mô hình chỉ hơn trung bình trượt vài phần trăm. Đồ thị có giá trị thật — ở tầm xa, khi tốc độ biến động mạnh, khi dữ liệu nhiễu — nhưng chỉ khi được thiết kế để không xóa mờ thông tin riêng của từng nút.
 
-Phần cải tiến nâng cao (mục 11) củng cố kết luận đó theo hướng khai phá dữ liệu: **thông tin đúng quan trọng hơn kiến trúc phức tạp**. Một mô hình LightGBM với đặc trưng thiết kế từ hiểu biết về giao thông — đặc biệt là hồ sơ tốc độ theo khung giờ của từng cảm biến — là mô hình đơn tốt nhất trên dữ liệu nhỏ này và khắc phục điểm yếu giờ cao điểm. Trong các kiến trúc hiện đại, chỉ Graph WaveNet *kết hợp với residual* tiến sát nó; trộn hai họ mô hình này theo tầm (trọng số học trên validation) cho sai số thấp hơn 18% (RMSE) và 20% (MAE) so với T-GCN gốc, và tốt hơn con số T-GCN trong bài báo ở cả 16/16 ô của Bảng 1 (RMSE "60 phút" −15%, MAE −24%). Chạy lại trên GPU với cỡ đầy đủ của bài gốc xác nhận rằng giới hạn là dữ liệu chứ không phải sức tính: thêm tham số không giúp khi chỉ có 5 ngày train (STAEformer cỡ đầy đủ, 1.26 triệu tham số, kém Graph WaveNet cỡ gọn; STAEformer cỡ gọn còn kém cả T-GCN gốc). Trên SZ-taxi nhiều dữ liệu hơn, STID và Graph WaveNet — các mô hình tự học "hồ sơ" qua embedding — lại dẫn đầu (−5 đến −6% RMSE so với T-GCN gốc): cùng một tri thức, được học tự động khi đủ dữ liệu hoặc được đưa vào bằng tay khi thiếu dữ liệu.
+Phần cải tiến nâng cao (mục 11) củng cố kết luận đó theo hướng khai phá dữ liệu: **thông tin đúng quan trọng hơn kiến trúc phức tạp**. Một mô hình LightGBM với đặc trưng thiết kế từ hiểu biết về giao thông — đặc biệt là hồ sơ tốc độ theo khung giờ của từng cảm biến — là mô hình đơn tốt nhất trên dữ liệu nhỏ này và khắc phục điểm yếu giờ cao điểm. Trong các kiến trúc hiện đại, chỉ Graph WaveNet *kết hợp với residual* tiến sát nó; trộn các họ mô hình này theo tầm (trọng số và bộ thành viên chọn trên validation) cho sai số thấp hơn −17.9% (RMSE) và −20.8% (MAE) so với T-GCN gốc, và tốt hơn con số T-GCN trong bài báo ở cả 16/16 ô của Bảng 1 (RMSE "60 phút" −15.1%, MAE −24.8%). Chạy lại trên GPU với cỡ đầy đủ của bài gốc xác nhận rằng giới hạn là dữ liệu chứ không phải sức tính: thêm tham số không giúp khi chỉ có 5 ngày train (STAEformer cỡ đầy đủ, 1.26 triệu tham số, kém Graph WaveNet cỡ gọn; STAEformer cỡ gọn còn kém cả T-GCN gốc). Trên SZ-taxi nhiều dữ liệu hơn, STID và Graph WaveNet — các mô hình tự học "hồ sơ" qua embedding — lại dẫn đầu (−5 đến −6% RMSE so với T-GCN gốc): cùng một tri thức, được học tự động khi đủ dữ liệu hoặc được đưa vào bằng tay khi thiếu dữ liệu.
 
 ## Phụ lục A. Cách chạy lại toàn bộ
 

@@ -50,6 +50,8 @@ def run_dirs(dataset):
     out = []
     for f in sorted(base.glob('**/metrics.json')):
         rel = f.parent.relative_to(base).parts
+        if rel[0].startswith('eval_'):        # re-evaluations of a checkpoint (not separate runs)
+            continue
         m = json.loads(f.read_text())
         if m.get('caution'):
             continue
