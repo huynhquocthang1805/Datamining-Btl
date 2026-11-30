@@ -1,0 +1,44 @@
+{
+  "overall": {
+    "MAE": 5.591745960519537,
+    "RMSE": 6.986623772547078,
+    "MAPE_percent": 12.47506176120738,
+    "WAPE_percent": 11.462042204412755,
+    "mape_coverage": 1.0,
+    "n_predictions": 3090
+  },
+  "per_horizon": {
+    "15min": {
+      "MAE": 5.723667985490225,
+      "RMSE": 7.1886908334312976,
+      "MAPE_percent": 12.876855161848583,
+      "WAPE_percent": 11.747276977153346,
+      "mape_coverage": 1.0,
+      "n_predictions": 1030
+    },
+    "30min": {
+      "MAE": 5.43505529940707,
+      "RMSE": 6.715086241813735,
+      "MAPE_percent": 11.97864656693538,
+      "WAPE_percent": 11.142565005979133,
+      "mape_coverage": 1.0,
+      "n_predictions": 1030
+    },
+    "45min": {
+      "MAE": 5.616514596661318,
+      "RMSE": 7.047629110821923,
+      "MAPE_percent": 12.569683554838178,
+      "WAPE_percent": 11.496546613054903,
+      "mape_coverage": 1.0,
+      "n_predictions": 1030
+    }
+  },
+  "n_samples": 103,
+  "n_nodes": 10,
+  "dataset": "demo",
+  "model": "tgcn",
+  "seed": 42,
+  "best_epoch": 2,
+  "data_is_synthetic": true,
+  "caution": "SMOKE TEST ONLY, partial training batches; not for scientific comparison"
+}

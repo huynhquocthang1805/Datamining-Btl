@@ -1,0 +1,14 @@
+Device=cuda; data=sztaxi (2976, 156); samples=train:2068, val:294, test:593
+[gwnet] epoch 001: train_loss=0.77320 val_mse=0.30531 test_rmse=4.1969
+[gwnet] epoch 010: train_loss=0.66375 val_mse=0.27866 test_rmse=4.0442
+[gwnet] epoch 020: train_loss=0.64719 val_mse=0.27642 test_rmse=4.0218
+[gwnet] epoch 030: train_loss=0.63189 val_mse=0.27509 test_rmse=4.0249
+[gwnet] epoch 040: train_loss=0.61708 val_mse=0.27653 test_rmse=4.0362
+[gwnet] epoch 050: train_loss=0.60021 val_mse=0.27476 test_rmse=4.0514
+[gwnet] epoch 060: train_loss=0.58418 val_mse=0.27480 test_rmse=4.0359
+[gwnet] epoch 070: train_loss=0.56967 val_mse=0.27515 test_rmse=4.0457
+[gwnet] epoch 080: train_loss=0.55732 val_mse=0.27477 test_rmse=4.0553
+[gwnet] epoch 090: train_loss=0.54825 val_mse=0.27438 test_rmse=4.0538
+Early stopping after 91 epochs (best epoch 71)
+Saved: C:\Users\hqtha\OneDrive\Desktop\HK261\Datamining\btl\TGCN_Traffic_Project\Datamining-Btl\results\sztaxi\modern_gpu\gwnet_res\seed_2026 
+Test MAE: 2.6816 RMSE: 4.0489

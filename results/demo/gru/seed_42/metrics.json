@@ -1,0 +1,44 @@
+{
+  "overall": {
+    "MAE": 5.542025611161414,
+    "RMSE": 6.905327515806768,
+    "MAPE_percent": 12.326956220837554,
+    "WAPE_percent": 11.36012470909292,
+    "mape_coverage": 1.0,
+    "n_predictions": 3090
+  },
+  "per_horizon": {
+    "15min": {
+      "MAE": 5.535462314642749,
+      "RMSE": 6.876953451856036,
+      "MAPE_percent": 12.302740575103922,
+      "WAPE_percent": 11.361002974237557,
+      "mape_coverage": 1.0,
+      "n_predictions": 1030
+    },
+    "30min": {
+      "MAE": 5.6510588729265825,
+      "RMSE": 7.092224467249714,
+      "MAPE_percent": 12.673831173322734,
+      "WAPE_percent": 11.585400216823727,
+      "mape_coverage": 1.0,
+      "n_predictions": 1030
+    },
+    "45min": {
+      "MAE": 5.439555645914911,
+      "RMSE": 6.742292460938198,
+      "MAPE_percent": 12.004296914086005,
+      "WAPE_percent": 11.134326095180224,
+      "mape_coverage": 1.0,
+      "n_predictions": 1030
+    }
+  },
+  "n_samples": 103,
+  "n_nodes": 10,
+  "dataset": "demo",
+  "model": "gru",
+  "seed": 42,
+  "best_epoch": 2,
+  "data_is_synthetic": true,
+  "caution": "SMOKE TEST ONLY, partial training batches; not for scientific comparison"
+}

@@ -1,0 +1,9 @@
+Device=cuda; data=sztaxi (2976, 156); samples=train:2068, val:294, test:593
+[staeformer] epoch 001: train_loss=1.16725 val_mse=0.31285 test_rmse=4.2262
+[staeformer] epoch 010: train_loss=0.62529 val_mse=0.27687 test_rmse=4.0716
+[staeformer] epoch 020: train_loss=0.55302 val_mse=0.28115 test_rmse=4.1069
+[staeformer] epoch 030: train_loss=0.42006 val_mse=0.27918 test_rmse=4.1149
+[staeformer] epoch 040: train_loss=0.31714 val_mse=0.28758 test_rmse=4.1276
+Early stopping after 43 epochs (best epoch 23)
+Saved: C:\Users\hqtha\OneDrive\Desktop\HK261\Datamining\btl\TGCN_Traffic_Project\Datamining-Btl\results\sztaxi\modern_gpu\staeformer_full\seed_2026 
+Test MAE: 2.6734 RMSE: 4.0284

@@ -1,0 +1,7 @@
+Device=cuda; data=losloop (2016, 207); samples=train:1388, val:190, test:393
+[gwnet] epoch 001: train_loss=0.58715 val_mse=0.56521 test_rmse=7.4408
+[gwnet] epoch 010: train_loss=0.42382 val_mse=0.46965 test_rmse=6.7108
+[gwnet] epoch 020: train_loss=0.36054 val_mse=0.51003 test_rmse=7.3351
+Early stopping after 29 epochs (best epoch 9)
+Saved: C:\Users\hqtha\OneDrive\Desktop\HK261\Datamining\btl\TGCN_Traffic_Project\Datamining-Btl\results\losloop\modern_gpu\gwnet\seed_2026 
+Test MAE: 3.9632 RMSE: 6.6238

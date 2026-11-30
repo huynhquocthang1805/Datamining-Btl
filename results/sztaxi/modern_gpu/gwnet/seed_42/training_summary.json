@@ -1,0 +1,10 @@
+{
+  "best_epoch": 33,
+  "best_val_mse_scaled": 0.27262046676893914,
+  "epochs_run": 53,
+  "train_seconds": 302.5034143924713,
+  "n_parameters": 162548,
+  "oracle_epoch_min_test_rmse": 25,
+  "oracle_test_rmse": 4.003173614242004,
+  "valselected_test_rmse_monitor": 4.0131324777490995
+}

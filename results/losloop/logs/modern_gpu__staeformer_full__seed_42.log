@@ -1,0 +1,8 @@
+Device=cuda; data=losloop (2016, 207); samples=train:1388, val:190, test:393
+[staeformer] epoch 001: train_loss=0.93186 val_mse=0.72147 test_rmse=10.4032
+[staeformer] epoch 010: train_loss=0.33266 val_mse=0.49375 test_rmse=7.7961
+[staeformer] epoch 020: train_loss=0.22970 val_mse=0.51005 test_rmse=7.9319
+[staeformer] epoch 030: train_loss=0.16813 val_mse=0.54153 test_rmse=7.8512
+Early stopping after 32 epochs (best epoch 12)
+Saved: C:\Users\hqtha\OneDrive\Desktop\HK261\Datamining\btl\TGCN_Traffic_Project\Datamining-Btl\results\losloop\modern_gpu\staeformer_full\seed_42 
+Test MAE: 4.2331 RMSE: 7.6463
